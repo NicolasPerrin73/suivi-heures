@@ -48,7 +48,7 @@ const absenceLabels: Record<AbsenceType, string> = {
   family_leave: 'Congé familial', training: 'Formation', other: 'Autre absence',
 };
 const absenceShortLabels: Record<AbsenceType, string> = {
-  paid_leave: 'CP', rtt: 'RTT', sick_leave: 'Maladie', work_accident: 'Accident', family_leave: 'Congé familial', training: 'Formation', other: 'Absence',
+  paid_leave: 'CP', rtt: 'RTT', sick_leave: 'Maladie', work_accident: 'Accident', family_leave: 'Congé familial', training: 'Formation', other: 'Autre',
 };
 
 const weekdayNames = ['Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi', 'Dimanche'];
@@ -515,10 +515,10 @@ export function WeeklyPlanner({ user, onSignOut }: { user: User; onSignOut: () =
                   const isOutside = dateFromValue(date).getMonth() !== monthCursor.getMonth();
                   const isWeekend = [0, 6].includes(dateFromValue(date).getDay());
                   const showHours = entry?.validated && entry.day.type === 'work';
-                  return <button key={date} type="button" className={`month-calendar-day ${isOutside ? 'is-outside' : ''} ${isWeekend ? 'is-weekend' : ''} ${absence || holiday ? 'has-absence' : ''} ${!entry?.validated && entry?.day.type === 'work' ? 'is-draft' : ''}`} onClick={() => void openCalendarDate(date)} aria-label={`${dayName(date)} ${dateLabel(date)}${holiday ? `, ${holiday}` : ''}${absence ? `, ${absenceLabels[absence.type]}` : ''}${showHours ? `, ${formatDuration(entry.day.minutes)}` : ''}`}>
+                  return <button key={date} type="button" data-absence={absence?.type} className={`month-calendar-day ${isOutside ? 'is-outside' : ''} ${isWeekend ? 'is-weekend' : ''} ${absence || holiday ? 'has-absence' : ''} ${!entry?.validated && entry?.day.type === 'work' ? 'is-draft' : ''}`} onClick={() => void openCalendarDate(date)} aria-label={`${dayName(date)} ${dateLabel(date)}${holiday ? `, ${holiday}` : ''}${absence ? `, ${absenceLabels[absence.type]}` : ''}${showHours ? `, ${formatDuration(entry.day.minutes)}` : ''}`}>
                     <span className="month-day-number">{dateFromValue(date).getDate()}</span>
                     {showHours && <span className="month-day-hours">{formatDuration(entry.day.minutes)}</span>}
-                    {!entry?.validated && entry?.day.type === 'work' && <span className="month-day-draft-hours">{formatDuration(entry.day.minutes)} · brouillon</span>}
+                    {!entry?.validated && entry?.day.type === 'work' && <span className={draftDay ? "month-day-draft-hours" : "month-day-status"}>{draftDay ? `${formatDuration(draftDay.minutes)} · brouillon` : "Prérempli"}</span>}
                     {holiday && <span className="month-day-absence" title={holiday}>{holiday}</span>}
                     {!showHours && !absence && !holiday && entry?.day.type === 'rest' && <span className="month-day-status">Repos</span>}
                     {absence && <span className="month-day-absence" data-absence={absence.type} title={absenceLabels[absence.type]}>{absenceShortLabels[absence.type]}{absence.durationType === 'half_day' ? ' · ½' : absence.durationType === 'hourly' ? ' · h' : ''}</span>}
@@ -527,10 +527,11 @@ export function WeeklyPlanner({ user, onSignOut }: { user: User; onSignOut: () =
               </div>;
             })}
           </section>
-          <div className="month-legend"><span><i className="legend-work" />Semaine validée · comptée</span><span><i className="legend-draft" />Brouillon · non compté</span><span><i className="legend-absence" />Absence ou jour férié</span><span><i className="legend-empty" />Jour sans pointage</span></div>
+          <div className="month-legend"><span><i className="legend-work" />Pointage validé</span><span><i className="legend-draft" />Prérempli ou brouillon</span><span><i className="legend-absence" />Jour férié</span></div>
+          <div className="month-legend month-absence-legend" aria-label="Motifs d’absence">{Object.entries(absenceLabels).map(([type, label]) => <span key={type} data-absence={type}><i />{label}</span>)}</div>
         </>)}
 
-        {viewMode === 'week' && <div className="week-legend"><span><i className="legend-work" />Temps travaillé</span><span><i className="legend-break" />Pause non comptée</span><span><i className="legend-absence" />Absence enregistrée</span></div>}
+        {viewMode === 'week' && <div className="week-legend"><span><i className="legend-work" />Temps travaillé</span><span><i className="legend-break" />Pause non comptée</span></div>}
 
         {(viewMode === 'week' || dirty) && <footer className="week-footer">
           <p>{dirty ? 'Modifications en attente : valide la semaine pour les enregistrer et les comptabiliser.' : totalsCounted ? 'Cette semaine est enregistrée; une nouvelle validation remplacera les horaires enregistrés.' : 'Le préremplissage reste hors compteur tant que la semaine n’est pas validée.'}</p>
@@ -540,7 +541,7 @@ export function WeeklyPlanner({ user, onSignOut }: { user: User; onSignOut: () =
         {message && <p className="week-notice" role="status">{message}</p>}
       </div>
 
-      <footer className="weekly-page-foot">Version 0.4.0 · Réglages personnels</footer>
+      <footer className="weekly-page-foot">Version 0.4.1 · Réglages personnels</footer>
 
       {selectedDay && dayDraft && (
         <div className="week-modal-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) closeEditor(); }}>

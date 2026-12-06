@@ -1,6 +1,6 @@
 # Cadrage — Suivi des heures
 
-Version du document : 0.4.0, 6 décembre 2026
+Version du document : 0.4.1, 6 décembre 2026
 État : la v0.4.0 ajoute en local les réglages individuels et les couleurs par motif. La mise en production suit la procédure par étapes.
 
 ## Objectif
@@ -27,7 +27,7 @@ Application web officieuse de suivi individuel des heures pointées, pour vérif
 - Saisie d’une semaine complète et modification d’un jour en cliquant dessus dans le planning.
 - Quatre heures à saisir par journée : début et fin du travail, début et fin de l’unique pause.
 - Une plage de travail par jour; un passage après minuit reste possible même s’il est rare.
-- Préremplissage proposé : 08 h 00–12 h 00 et 12 h 45–16 h 15.
+- Préremplissage par défaut : 08 h 00–12 h 00 et 12 h 45–16 h 15 du lundi au vendredi. Chaque profil peut modifier ses jours habituels et leurs quatre horaires, week-end compris, à partir de la date d’effet des réglages. Le seuil de comparaison reste à 37 h 30.
 - Les valeurs préremplies sont seulement une aide : elles ne sont pas comptées avant validation de la semaine.
 - Le compteur ne progresse qu’après validation de la saisie de la semaine.
 - Affichage du numéro de semaine et calendrier avec vue mensuelle.
@@ -45,7 +45,7 @@ Application web officieuse de suivi individuel des heures pointées, pour vérif
 - Les réglages s’appliquent par semaine entière à partir du lundi choisi, au plus tôt le lundi suivant. Chaque semaine utilise la dernière configuration applicable à sa date de début. Les semaines précédentes gardent leurs propres règles.
 - Les majorations ne se cumulent pas; une seule règle s’applique à une même heure.
 - Pour le seuil de 37 h 30, les heures déjà majorées créditent au plus l’horaire prévu à leur date. Le compteur ajoute ensuite toutes les heures à 200 % au dépassement restant à répartir entre 125 % et 150 %. Exemple : 8 h 01 travaillées un mercredi férié prévu à 7 h 30 et 8 h 30 travaillées le vendredi, avec 7 h 30 sur chacun des trois autres jours ouvrés, donnent 9 h 01 au total (8 h 01 à 200 % et 1 h à répartir).
-- Le seuil légal ou conventionnel exact entre les taux n’est pas encore établi : ne pas le présumer. Il devra être vérifié et les paramètres devront rester modifiables.
+- L’application ventile par défaut les huit premières heures supplémentaires calculées à 125 % et les suivantes à 150 %. Ce réglage est modifiable. Le repère de huit heures est le barème supplétif du Code du travail, repris par le Code du travail numérique pour les commerces de gros.
 - Aucun décompte annualisé n’est connu à ce stade. Le contrat comporte 2,5 jours de RTT par an.
 
 ### Comparaison avec la paie

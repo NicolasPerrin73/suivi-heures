@@ -153,15 +153,19 @@ button:focus-visible { outline: 3px solid rgba(29,143,129,.42); outline-offset: 
 .month-day-draft-hours { padding: 4px 5px; border-radius: 5px; color: var(--soft); background: #e2e8ec; font-size: 10px; font-weight: 650; }
 .month-day-status { color: var(--muted); font-size: 11px; }
 .month-day-absence { color: #815b16; font-size: 11px; font-weight: 700; }
-[data-absence="paid_leave"] { --absence-ink: #075548; --absence-bg: #d7f0e9; }
+[data-absence="paid_leave"] { --absence-ink: #303275; --absence-bg: #e4e6ff; }
 [data-absence="rtt"] { --absence-ink: #713e0e; --absence-bg: #ffecd5; }
 [data-absence="sick_leave"] { --absence-ink: #861b37; --absence-bg: #fde4eb; }
 [data-absence="work_accident"] { --absence-ink: #8d2719; --absence-bg: #fce4dd; }
 [data-absence="family_leave"] { --absence-ink: #51287b; --absence-bg: #efe4fb; }
-[data-absence="training"] { --absence-ink: #184c80; --absence-bg: #e0edfc; }
+[data-absence="training"] { --absence-ink: #124e68; --absence-bg: #d9f3fb; }
 [data-absence="other"] { --absence-ink: #3c4855; --absence-bg: #e8edf2; }
 .week-day-absence[data-absence], .month-day-absence[data-absence] { color: var(--absence-ink); background: var(--absence-bg); }
 .month-day-absence[data-absence] { display: inline-block; max-width: 100%; padding: 3px 4px; border-radius: 4px; overflow-wrap: anywhere; }
+.month-calendar-day[data-absence] { background: var(--absence-bg); border-color: color-mix(in srgb, var(--absence-ink) 22%, var(--absence-bg)); box-shadow: inset 3px 0 var(--absence-ink); padding-left: 9px; }
+.month-calendar-day[data-absence]:hover, .month-calendar-day[data-absence]:focus-visible { border-color: var(--absence-ink); }
+.month-absence-legend { row-gap: 6px; margin-top: 6px; }
+.month-absence-legend i { background: var(--absence-ink); }
 .settings-form { display: grid; gap: 16px; margin-top: 20px; }
 .settings-panel { padding: 18px 22px; background: var(--paper, #fff); border: 1px solid var(--line); border-radius: 14px; }
 .settings-panel h2 { margin: 0 0 6px; font-size: 17px; }
@@ -172,9 +176,12 @@ button:focus-visible { outline: 3px solid rgba(29,143,129,.42); outline-offset: 
 .settings-row small { display: block; margin-top: 4px; }
 .settings-row input:not([type="checkbox"]) { min-height: 40px; padding: 6px 9px; border: 1px solid #aebfc9; border-radius: 8px; background: var(--paper, #fff); color: inherit; }
 .settings-field input { width: 7rem; }
-.settings-schedule { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); gap: 12px; margin-top: 12px; }
-.settings-schedule > div { background: var(--accent-soft); border-radius: 8px; padding: 12px; }
-.settings-schedule p { margin-top: 5px; }
+.settings-schedule { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 290px), 1fr)); align-items: start; gap: 14px; margin-top: 12px; }
+.settings-schedule-day { min-width: 0; margin: 0; padding: 10px 12px 12px; border: 1px solid #d5e0e6; border-radius: 8px; }
+.settings-schedule-day legend { padding: 0 4px; font-size: 13px; font-weight: 700; }
+.settings-schedule-switch { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 13px; }
+.settings-time-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 10px; }
+.settings-time-grid input { width: 100%; min-width: 0; }
 .settings-toggle { display: inline-flex; gap: 8px; align-items: center; }
 .settings-toggle > span { min-width: 2rem; }
 .settings-toggle input { appearance: none; width: 44px; height: 24px; flex: none; margin: 0; padding: 2px; border-radius: 16px; background: #617282; cursor: pointer; display: flex; align-items: center; }

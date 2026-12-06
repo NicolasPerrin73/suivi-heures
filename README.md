@@ -1,6 +1,6 @@
-# Suivi heures — v0.4.0
+# Suivi heures — v0.4.1
 
-Application personnelle de saisie et de comparaison des heures. La v0.4.0 ajoute les règles de calcul par profil et les couleurs par motif d’absence.
+Application personnelle de saisie et de comparaison des heures. La v0.4.1 ajoute les règles de calcul par profil et les couleurs par motif d’absence.
 
 ## Architecture
 
@@ -76,4 +76,4 @@ La saisie hebdomadaire propose sept jours, préremplit du lundi au vendredi avec
 
 ## Version
 
-`0.4.0` — réglages personnels datés et couleurs des absences.
+`0.4.1` — réglages personnels datés et couleurs des absences.

@@ -1,10 +1,18 @@
 import { FormEvent, useEffect, useState } from 'react';
 
+const timeFields = [
+  ['start', 'Début'], ['breakStart', 'Début de pause'], ['breakEnd', 'Fin de pause'], ['end', 'Fin'],
+] as const;
+type TimeKey = typeof timeFields[number][0];
+type ScheduleDay = Record<TimeKey, string | null> & { weekday: number; type: 'work' | 'rest' };
+const weekdays = ['Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi', 'Dimanche'];
+
 type Settings = {
-  firstTierMinutes: number | null;
+  firstTierMinutes: number;
   holidayRate: number;
   sundayRate: number;
   credits: Record<'paid_leave' | 'rtt' | 'sick_leave' | 'unworked_holiday' | 'other', boolean>;
+  schedule: ScheduleDay[];
 };
 
 export type SettingsResponse = { effectiveFrom: string; earliestDate: string; settings: Settings };
@@ -33,7 +41,7 @@ export function PersonalSettings({ request, onSave }: {
 
   function show(result: SettingsResponse) {
     setData(result);
-    setFirstTier(result.settings.firstTierMinutes === null ? '' : String(Math.round(result.settings.firstTierMinutes / 60 * 100) / 100));
+    setFirstTier(String(Math.round(result.settings.firstTierMinutes / 60 * 100) / 100));
     setHolidayRate(String(result.settings.holidayRate));
     setSundayRate(String(result.settings.sundayRate));
   }
@@ -60,10 +68,11 @@ export function PersonalSettings({ request, onSave }: {
       const saved = await request('/api/settings', {
         effectiveFrom: data.effectiveFrom,
         settings: {
-          firstTierMinutes: firstTier === '' ? null : Math.round(Number(firstTier) * 60),
+          firstTierMinutes: Math.round(Number(firstTier) * 60),
           holidayRate: Number(holidayRate),
           sundayRate: Number(sundayRate),
           credits: data.settings.credits,
+          schedule: data.settings.schedule,
         },
       });
       show(saved);
@@ -74,6 +83,14 @@ export function PersonalSettings({ request, onSave }: {
     } finally { setSaving(false); }
   }
 
+  function updateSchedule(weekday: number, patch: Partial<ScheduleDay>) {
+    setData((current) => {
+      if (!current) return current;
+      const schedule = current.settings.schedule.map((day) => day.weekday === weekday ? { ...day, ...patch } : day);
+      return { ...current, settings: { ...current.settings, schedule } };
+    });
+  }
+
   return <section className="settings-page" aria-labelledby="settings-title">
     <header className="weekly-heading-row"><div><h1 id="settings-title">Mes réglages</h1><p className="weekly-subtitle">Ces paramètres s’appliquent à ton profil personnel.</p></div></header>
     {loading && <p role="status">Chargement des réglages…</p>}
@@ -82,15 +99,34 @@ export function PersonalSettings({ request, onSave }: {
     {data && <form className="settings-form" onSubmit={save}>
       <section className="settings-panel" aria-labelledby="settings-schedule">
         <h2 id="settings-schedule">Mon organisation habituelle</h2>
+        <p>Ces horaires servent au préremplissage et au crédit des absences. Le seuil de comparaison reste à 37 h 30.</p>
         <div className="settings-schedule">
-          <div><strong>Lundi au vendredi · 37 h 30 par semaine</strong><p>08:00–12:00 · pause 12:00–12:45 · 12:45–16:15</p></div>
-          <div><strong>Samedi et dimanche</strong><p>Aucun horaire prérempli · saisie possible</p></div>
+          {data.settings.schedule.map((day) => <fieldset className="settings-schedule-day" key={day.weekday}>
+            <legend>{weekdays[day.weekday]}</legend>
+            <label className="settings-schedule-switch">
+              <span>Travail prévu</span>
+              <span className="settings-toggle">
+                <input type="checkbox" role="switch" checked={day.type === 'work'} aria-label={`Travail prévu le ${weekdays[day.weekday].toLowerCase()}`} onChange={(event) => {
+                  updateSchedule(day.weekday, event.target.checked
+                    ? { type: 'work', start: day.start ?? '08:00', breakStart: day.breakStart ?? '12:00', breakEnd: day.breakEnd ?? '12:45', end: day.end ?? '16:15' }
+                    : { type: 'rest' });
+                }} />
+                <span aria-hidden="true">{day.type === 'work' ? 'Oui' : 'Non'}</span>
+              </span>
+            </label>
+            {day.type === 'work' && <div className="settings-time-grid">
+              {timeFields.map(([key, label]) => <label key={key} className="week-time-field">
+                <span>{label}</span>
+                <input type="time" required value={day[key] ?? ''} onChange={(event) => updateSchedule(day.weekday, { [key]: event.target.value })} />
+              </label>)}
+            </div>}
+          </fieldset>)}
         </div>
       </section>
       <section className="settings-panel" aria-labelledby="settings-rates">
         <h2 id="settings-rates">Mes règles de calcul</h2>
         <p>Les heures supplémentaires au-delà de 37 h 30 sont réparties entre 125 % et 150 %.</p>
-        <label className="settings-row"><span><strong>Heures à 125 %</strong><small>Nombre maximal d’heures supplémentaires à ce taux. Le reste passe à 150 %.</small></span><span className="settings-field"><input type="number" min="0" max="168" step="any" placeholder="À définir" value={firstTier} onChange={(event) => setFirstTier(event.target.value)} /> h</span></label>
+        <label className="settings-row"><span><strong>Heures à 125 %</strong><small>Les 8 premières par défaut. Les suivantes passent à 150 %.</small></span><span className="settings-field"><input type="number" required min="0" max="168" step="any" value={firstTier} onChange={(event) => setFirstTier(event.target.value)} /> h</span></label>
         <label className="settings-row"><strong>Taux d’un jour férié travaillé</strong><span className="settings-field"><input type="number" required min="100" max="1000" step="1" value={holidayRate} onChange={(event) => setHolidayRate(event.target.value)} /> %</span></label>
         <label className="settings-row"><strong>Taux du dimanche travaillé</strong><span className="settings-field"><input type="number" required min="100" max="1000" step="1" value={sundayRate} onChange={(event) => setSundayRate(event.target.value)} /> %</span></label>
       </section>

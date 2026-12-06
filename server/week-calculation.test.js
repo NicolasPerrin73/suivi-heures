@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { holidayName } from './holidays.js';
 import { defaultSettings, validateCalculationSettings } from './calculation-settings.js';
-import { defaultWeekDays, summarizeWeek, timeToMinutes } from './week-calculation.js';
+import { defaultWeekDays, summarizeWeek } from './week-calculation.js';
+import { timeToMinutes } from './work-schedule.js';
 
 const holidayWeek = '2026-11-09';
 const ordinaryWeek = '2026-11-16';
@@ -112,4 +113,35 @@ test('validation des réglages et rejet des valeurs manquantes ou invalides', ()
   assert.throws(() => validateCalculationSettings({ ...defaultSettings, firstTierMinutes: -1 }));
   assert.throws(() => validateCalculationSettings({ ...defaultSettings, holidayRate: 99 }));
   assert.throws(() => validateCalculationSettings({ ...defaultSettings, credits: { paid_leave: true } }));
+});
+
+test('par défaut, la première minute après huit heures passe à 150 %', () => {
+  const days = withWork(ordinaryWeek, work(5, '08:00', '12:00', '12:45', '16:46'));
+  const result = summarizeWeek(ordinaryWeek, days, []);
+  assert.deepEqual(result.rateBreakdown, [{ rate: 125, minutes: 480 }, { rate: 150, minutes: 1 }]);
+});
+
+test('le planning personnel règle le préremplissage et le crédit de CP', () => {
+  const schedule = defaultWeekDays();
+  schedule[0] = work(0, '09:00', '13:00', '14:00', '17:00');
+  schedule[4] = { weekday: 4, type: 'rest' };
+  schedule[5] = work(5, '08:00', '10:00', '10:15', '11:15');
+  const settings = validateCalculationSettings({ ...defaultSettings, schedule });
+  const prefill = defaultWeekDays(ordinaryWeek, settings);
+  assert.equal(prefill[0].start, '09:00');
+  assert.equal(prefill[4].type, 'rest');
+  assert.equal(prefill[5].minutes, 180);
+  assert.equal(defaultWeekDays('2026-07-13', settings)[1].type, 'rest');
+  const absences = [
+    { date: ordinaryWeek, type: 'paid_leave', durationType: 'half_day', halfDay: 'morning' },
+    { date: '2026-11-21', type: 'paid_leave', durationType: 'full_day' },
+  ];
+  assert.equal(summarizeWeek(ordinaryWeek, [], absences, settings).creditedMinutes, 360);
+  assert.equal(summarizeWeek(ordinaryWeek, prefill, [], settings).overtimeMinutes, 0);
+});
+
+test('une pause incohérente dans les horaires habituels est refusée', () => {
+  const schedule = defaultWeekDays();
+  schedule[0].breakEnd = schedule[0].breakStart;
+  assert.throws(() => validateCalculationSettings({ ...defaultSettings, schedule }), /pause/);
 });

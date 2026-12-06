@@ -7,7 +7,8 @@ import express from 'express';
 import helmet from 'helmet';
 import mariadb from 'mariadb';
 import nodemailer from 'nodemailer';
-import { dateOffset, defaultWeekDays, summarizeWeek, timeToMinutes, weekHolidays } from './week-calculation.js';
+import { dateOffset, defaultWeekDays, summarizeWeek, weekHolidays } from './week-calculation.js';
+import { timeToMinutes, validateWeekDays } from './work-schedule.js';
 import { defaultSettings, validateCalculationSettings } from './calculation-settings.js';
 
 const scrypt = promisify(crypto.scrypt);
@@ -114,7 +115,8 @@ async function calculationSettingsAt(database, userId, date) {
     [userId, date],
   );
   if (!row) return defaultSettings;
-  return typeof row.settings === 'string' ? JSON.parse(row.settings) : row.settings;
+  const saved = typeof row.settings === 'string' ? JSON.parse(row.settings) : row.settings;
+  return { ...defaultSettings, ...saved, firstTierMinutes: saved.firstTierMinutes ?? defaultSettings.firstTierMinutes };
 }
 const absenceTypes = new Set(['paid_leave', 'rtt', 'sick_leave', 'work_accident', 'family_leave', 'training', 'other']);
 function validateAbsence(value) {
@@ -163,33 +165,6 @@ function formatAbsence(row) {
     endTime: row.end_time ? String(row.end_time).slice(0, 5) : null,
     comment: row.comment || '',
   };
-}
-function validateWeekDays(value) {
-  if (!Array.isArray(value) || value.length !== 7) throw new Error('La semaine doit contenir les sept journées.');
-  const seen = new Set();
-  const days = value.map((day) => {
-    const weekday = Number(day?.weekday);
-    if (!Number.isInteger(weekday) || weekday < 0 || weekday > 6 || seen.has(weekday)) throw new Error('Une journée de la semaine est invalide.');
-    seen.add(weekday);
-    if (day?.type === 'rest') return { weekday, type: 'rest', start: null, breakStart: null, breakEnd: null, end: null, minutes: 0 };
-    if (day?.type !== 'work') throw new Error('Choisis travail ou repos pour chaque journée.');
-    const start = timeToMinutes(day.start);
-    const breakStartValue = timeToMinutes(day.breakStart);
-    const breakEndValue = timeToMinutes(day.breakEnd);
-    const endValue = timeToMinutes(day.end);
-    if ([start, breakStartValue, breakEndValue, endValue].some((time) => time === null)) throw new Error('Renseigne les quatre horaires avec des heures valides.');
-    const end = endValue < start ? endValue + 1440 : endValue;
-    let breakStart = breakStartValue < start ? breakStartValue + 1440 : breakStartValue;
-    const breakEnd = breakEndValue < breakStart ? breakEndValue + 1440 : breakEndValue;
-    if (end <= start || breakStart <= start || breakEnd <= breakStart || breakEnd >= end) {
-      throw new Error('Vérifie l’ordre des horaires et de la pause. La pause doit se situer pendant le travail.');
-    }
-    const minutes = end - start - (breakEnd - breakStart);
-    if (minutes <= 0 || minutes > 1440) throw new Error('La durée travaillée de la journée est invalide.');
-    return { weekday, type: 'work', start: day.start, breakStart: day.breakStart, breakEnd: day.breakEnd, end: day.end, minutes };
-  });
-  if (seen.size !== 7) throw new Error('La semaine doit contenir les sept journées.');
-  return days.sort((left, right) => left.weekday - right.weekday);
 }
 function formatWeekDay(row) {
   const formatTime = (value) => value ? String(value).slice(0, 5) : null;
@@ -272,7 +247,7 @@ async function authenticatedUser(req, res, next) {
 app.get('/api/health', async (_req, res, next) => {
   try {
     await pool.query('SELECT 1');
-    res.json({ status: 'ok', version: '0.4.0' });
+    res.json({ status: 'ok', version: '0.4.1' });
   } catch (error) { next(error); }
 });
 
@@ -510,7 +485,7 @@ app.get('/api/weeks', authenticatedUser, async (req, res, next) => {
       [req.user.id, weekStart],
     );
     if (!entries.length) {
-      return res.json({ weekStart, validated: false, validatedAt: null, ...summarizeWeek(weekStart, [], [], settings), days: applyFullDayAbsences(defaultWeekDays(weekStart)), absences, holidays: weekHolidays(weekStart) });
+      return res.json({ weekStart, validated: false, validatedAt: null, ...summarizeWeek(weekStart, [], [], settings), days: applyFullDayAbsences(defaultWeekDays(weekStart, settings)), absences, holidays: weekHolidays(weekStart) });
     }
     const entry = entries[0];
     const rows = await pool.query(
