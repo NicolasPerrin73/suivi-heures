@@ -129,7 +129,7 @@ async function run() {
     for (const name of files) {
       currentMigration = name;
       const contents = await readFile(path.join(migrationsDir, name), 'utf8');
-      const checksum = crypto.createHash('sha256').update(contents).digest('hex');
+      const checksum = crypto.createHash('sha256').update(contents.replace(/\r\n/g, '\n')).digest('hex');
       const prior = await connection.query('SELECT checksum FROM schema_migrations WHERE migration = ? LIMIT 1', [name]);
       if (prior.length) {
         if (prior[0].checksum !== checksum) throw new Error(`L’empreinte de ${name} a changé après son application.`);

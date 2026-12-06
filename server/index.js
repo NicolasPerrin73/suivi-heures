@@ -87,6 +87,62 @@ function getCookie(req, name) {
 function publicUser(row) {
   return { id: Number(row.id), firstName: row.first_name, lastName: row.last_name, email: row.email };
 }
+function parseWeekStart(value) {
+  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return null;
+  const [year, month, day] = value.split('-').map(Number);
+  const date = new Date(Date.UTC(year, month - 1, day));
+  if (date.getUTCFullYear() !== year || date.getUTCMonth() !== month - 1 || date.getUTCDate() !== day || date.getUTCDay() !== 1) return null;
+  return value;
+}
+function timeToMinutes(value) {
+  if (typeof value !== 'string' || !/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(value)) return null;
+  const [hours, minutes] = value.split(':').map(Number);
+  return hours * 60 + minutes;
+}
+function validateWeekDays(value) {
+  if (!Array.isArray(value) || value.length !== 7) throw new Error('La semaine doit contenir les sept journées.');
+  const seen = new Set();
+  const days = value.map((day) => {
+    const weekday = Number(day?.weekday);
+    if (!Number.isInteger(weekday) || weekday < 0 || weekday > 6 || seen.has(weekday)) throw new Error('Une journée de la semaine est invalide.');
+    seen.add(weekday);
+    if (day?.type === 'rest') return { weekday, type: 'rest', start: null, breakStart: null, breakEnd: null, end: null, minutes: 0 };
+    if (day?.type !== 'work') throw new Error('Choisis travail ou repos pour chaque journée.');
+    const start = timeToMinutes(day.start);
+    const breakStartValue = timeToMinutes(day.breakStart);
+    const breakEndValue = timeToMinutes(day.breakEnd);
+    const endValue = timeToMinutes(day.end);
+    if ([start, breakStartValue, breakEndValue, endValue].some((time) => time === null)) throw new Error('Renseigne les quatre horaires avec des heures valides.');
+    const end = endValue < start ? endValue + 1440 : endValue;
+    let breakStart = breakStartValue < start ? breakStartValue + 1440 : breakStartValue;
+    const breakEnd = breakEndValue < breakStart ? breakEndValue + 1440 : breakEndValue;
+    if (end <= start || breakStart <= start || breakEnd <= breakStart || breakEnd >= end) {
+      throw new Error('Vérifie l’ordre des horaires et de la pause. La pause doit se situer pendant le travail.');
+    }
+    const minutes = end - start - (breakEnd - breakStart);
+    if (minutes <= 0 || minutes > 1440) throw new Error('La durée travaillée de la journée est invalide.');
+    return { weekday, type: 'work', start: day.start, breakStart: day.breakStart, breakEnd: day.breakEnd, end: day.end, minutes };
+  });
+  if (seen.size !== 7) throw new Error('La semaine doit contenir les sept journées.');
+  return days.sort((left, right) => left.weekday - right.weekday);
+}
+function defaultWeekDays() {
+  return Array.from({ length: 7 }, (_, weekday) => weekday < 5
+    ? { weekday, type: 'work', start: '08:00', breakStart: '12:00', breakEnd: '12:45', end: '16:15', minutes: 450 }
+    : { weekday, type: 'rest', start: null, breakStart: null, breakEnd: null, end: null, minutes: 0 });
+}
+function formatWeekDay(row) {
+  const formatTime = (value) => value ? String(value).slice(0, 5) : null;
+  return {
+    weekday: Number(row.weekday),
+    type: row.day_type || row.type,
+    start: formatTime(row.start_time ?? row.start),
+    breakStart: formatTime(row.break_start ?? row.breakStart),
+    breakEnd: formatTime(row.break_end ?? row.breakEnd),
+    end: formatTime(row.end_time ?? row.end),
+    minutes: Number(row.worked_minutes ?? row.minutes ?? 0),
+  };
+}
 function mailTransport() {
   const { SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASSWORD } = process.env;
   if (!SMTP_HOST || !SMTP_PORT || !SMTP_USER || !SMTP_PASSWORD) throw new Error('SMTP_NOT_CONFIGURED');
@@ -156,7 +212,7 @@ async function authenticatedUser(req, res, next) {
 app.get('/api/health', async (_req, res, next) => {
   try {
     await pool.query('SELECT 1');
-    res.json({ status: 'ok', version: '0.1.3' });
+    res.json({ status: 'ok', version: '0.2.0' });
   } catch (error) { next(error); }
 });
 
@@ -293,6 +349,76 @@ app.post('/api/auth/login', limitRequests('login', 10, 15 * 60 * 1000), async (r
 });
 
 app.get('/api/auth/me', authenticatedUser, (req, res) => res.json({ user: req.user }));
+
+app.get('/api/weeks', authenticatedUser, async (req, res, next) => {
+  const weekStart = parseWeekStart(req.query.weekStart);
+  if (!weekStart) return res.status(400).json({ error: 'La date de début doit correspondre à un lundi.' });
+  try {
+    const entries = await pool.query(
+      'SELECT id, total_minutes, validated_at FROM weekly_entries WHERE user_id = ? AND week_start = ? LIMIT 1',
+      [req.user.id, weekStart],
+    );
+    if (!entries.length) {
+      return res.json({ weekStart, validated: false, validatedAt: null, totalMinutes: 0, overtimeMinutes: 0, days: defaultWeekDays() });
+    }
+    const entry = entries[0];
+    const rows = await pool.query(
+      'SELECT weekday, day_type, start_time, break_start, break_end, end_time, worked_minutes FROM weekly_entry_days WHERE weekly_entry_id = ? ORDER BY weekday',
+      [entry.id],
+    );
+    const totalMinutes = Number(entry.total_minutes);
+    return res.json({
+      weekStart,
+      validated: true,
+      validatedAt: entry.validated_at,
+      totalMinutes,
+      overtimeMinutes: Math.max(0, totalMinutes - (37 * 60 + 30)),
+      days: rows.map(formatWeekDay),
+    });
+  } catch (error) { next(error); }
+});
+
+app.put('/api/weeks/:weekStart', authenticatedUser, limitRequests('week-save', 30, 60 * 60 * 1000), async (req, res, next) => {
+  const weekStart = parseWeekStart(req.params.weekStart);
+  if (!weekStart) return res.status(400).json({ error: 'La date de début doit correspondre à un lundi.' });
+  let days;
+  try { days = validateWeekDays(req.body?.days); }
+  catch (error) { return res.status(400).json({ error: error.message }); }
+  const totalMinutes = days.reduce((sum, day) => sum + day.minutes, 0);
+  let connection;
+  try {
+    connection = await pool.getConnection();
+    await connection.beginTransaction();
+    await connection.query(
+      `INSERT INTO weekly_entries (user_id, week_start, total_minutes, validated_at)
+       VALUES (?, ?, ?, UTC_TIMESTAMP())
+       ON DUPLICATE KEY UPDATE total_minutes = VALUES(total_minutes), validated_at = UTC_TIMESTAMP()`,
+      [req.user.id, weekStart, totalMinutes],
+    );
+    const entries = await connection.query('SELECT id FROM weekly_entries WHERE user_id = ? AND week_start = ? FOR UPDATE', [req.user.id, weekStart]);
+    const entryId = entries[0]?.id;
+    if (!entryId) throw new Error('Impossible de retrouver la semaine enregistrée.');
+    await connection.query('DELETE FROM weekly_entry_days WHERE weekly_entry_id = ?', [entryId]);
+    for (const day of days) {
+      await connection.query(
+        `INSERT INTO weekly_entry_days (weekly_entry_id, weekday, day_type, start_time, break_start, break_end, end_time, worked_minutes)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+        [entryId, day.weekday, day.type, day.start, day.breakStart, day.breakEnd, day.end, day.minutes],
+      );
+    }
+    await connection.commit();
+    return res.json({
+      weekStart,
+      validated: true,
+      totalMinutes,
+      overtimeMinutes: Math.max(0, totalMinutes - (37 * 60 + 30)),
+      days,
+    });
+  } catch (error) {
+    if (connection) await connection.rollback();
+    next(error);
+  } finally { connection?.release(); }
+});
 
 app.post('/api/auth/logout', async (req, res, next) => {
   try {

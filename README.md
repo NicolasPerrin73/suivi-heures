@@ -1,4 +1,4 @@
-# Suivi heures — v0.1.3
+# Suivi heures — v0.2.0
 
 Application personnelle de saisie et de comparaison des heures. Cette première livraison met en place le socle technique et l’accès aux comptes.
 
@@ -29,7 +29,9 @@ La configuration SMTP reprend les paramètres vérifiés pour IONOS : `smtp.iono
 - fermeture de session et révocation des sessions au changement du mot de passe;
 - limitation simple des tentatives d’inscription, de connexion et de réinitialisation.
 
-Les parcours d’inscription et de réinitialisation nécessitent un SMTP configuré. La page après connexion est provisoire; le planning arrivera dans une étape suivante.
+Les parcours d’inscription et de réinitialisation nécessitent un SMTP configuré. La saisie hebdomadaire est disponible après connexion; les absences détaillées, la vue mensuelle et la ventilation des majorations arriveront dans des étapes ultérieures.
+
+La saisie hebdomadaire propose sept jours, préremplit du lundi au vendredi avec 08 h 00–12 h 00 et 12 h 45–16 h 15, et laisse le week-end disponible. Les horaires ne sont comptabilisés qu’après validation et enregistrement. Les durées sont recalculées côté serveur, y compris si la fin de journée est après minuit.
 
 ## API
 
@@ -42,6 +44,8 @@ Les parcours d’inscription et de réinitialisation nécessitent un SMTP config
 | POST | `/api/auth/verification/resend` | Renvoyer le mail de confirmation |
 | POST | `/api/auth/login` | Ouvrir une session |
 | GET | `/api/auth/me` | Lire le profil de la session courante |
+| GET | `/api/weeks?weekStart=YYYY-MM-DD` | Lire sa semaine ou le préremplissage non comptabilisé |
+| PUT | `/api/weeks/:weekStart` | Valider et enregistrer les sept jours du profil connecté |
 | POST | `/api/auth/logout` | Fermer la session courante |
 | POST | `/api/auth/password/forgot` | Demander un lien de réinitialisation |
 | POST | `/api/auth/password/reset` | Remplacer le mot de passe avec un jeton valide |
@@ -59,4 +63,4 @@ Les parcours d’inscription et de réinitialisation nécessitent un SMTP config
 
 ## Version
 
-`0.1.3` — correction de l’identifiant transmis lors de la confirmation du compte.
+`0.2.0` — saisie hebdomadaire, enregistrement par profil et comptabilisation après validation.

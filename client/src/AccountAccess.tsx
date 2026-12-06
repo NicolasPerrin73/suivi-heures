@@ -1,4 +1,5 @@
 import { FormEvent, useEffect, useState } from 'react';
+import { WeeklyPlanner } from './WeeklyPlanner';
 
 type View = 'login' | 'register' | 'recovery' | 'reset' | 'signed-in' | 'check-email' | 'verify' | 'verification-help';
 type User = { id: number; firstName: string; lastName: string; email: string };
@@ -141,6 +142,8 @@ export function AccountAccess() {
     }
   }
 
+  if (view === 'signed-in' && user) return <WeeklyPlanner user={user} onSignOut={signOut} />;
+
   const input = (label: string, key: string, type = 'text', autoComplete?: string, minLength?: number) => (
     <label className="field">
       <span>{label}</span>
@@ -274,7 +277,7 @@ export function AccountAccess() {
           </div>
         </section>
       </div>
-      <footer className="page-foot">Version 0.1.3 · Accès aux comptes</footer>
+      <footer className="page-foot">Version 0.2.0 · Saisie hebdomadaire</footer>
     </main>
   );
 }
