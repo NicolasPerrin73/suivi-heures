@@ -1,6 +1,6 @@
-# Suivi heures — v0.4.1
+# Suivi heures — v0.5.0
 
-Application personnelle de saisie et de comparaison des heures. La v0.4.1 ajoute les règles de calcul par profil et les couleurs par motif d’absence.
+Application personnelle de saisie et de suivi des heures. La v0.5.0 ajoute le relevé des heures majorées par période, les compteurs par semaine et l’historique des relevés.
 
 ## Architecture
 
@@ -56,6 +56,8 @@ La saisie hebdomadaire propose sept jours, préremplit du lundi au vendredi avec
 | GET | `/api/auth/me` | Lire le profil de la session courante |
 | GET | `/api/weeks?weekStart=YYYY-MM-DD` | Lire sa semaine ou le préremplissage non comptabilisé |
 | PUT | `/api/weeks/:weekStart` | Valider et enregistrer les sept jours du profil connecté |
+| GET | `/api/comparisons` | Lire les douze dernières périodes comparées du profil connecté |
+| POST | `/api/comparisons` | Calculer le relevé par taux et conserver le dernier résultat de la période dans l’historique |
 | GET | `/api/absences?from=YYYY-MM-DD&to=YYYY-MM-DD` | Lire ses absences sur une période |
 | POST | `/api/absences` | Enregistrer une absence sur une ou plusieurs dates |
 | DELETE | `/api/absences/:date` | Supprimer son absence à une date |
@@ -76,4 +78,4 @@ La saisie hebdomadaire propose sept jours, préremplit du lundi au vendredi avec
 
 ## Version
 
-`0.4.1` — réglages personnels datés et couleurs des absences.
+`0.5.0` — relevé par période, compteurs hebdomadaires et historique.

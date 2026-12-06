@@ -1,5 +1,8 @@
-import { FormEvent, useEffect, useState } from 'react';
+import { FormEvent, lazy, Suspense, useEffect, useState } from 'react';
 import { PersonalSettings, type SettingsResponse } from './PersonalSettings';
+import type { ComparisonResponse } from './PeriodComparison';
+
+const PeriodComparison = lazy(() => import('./PeriodComparison').then(({ PeriodComparison }) => ({ default: PeriodComparison })));
 
 type User = { id: number; firstName: string; lastName: string; email: string };
 type Day = {
@@ -65,6 +68,10 @@ async function request<T>(path: string, body?: unknown): Promise<T> {
   return data as T;
 }
 const requestSettings = (path: string, body?: unknown) => request<SettingsResponse>(path, body);
+async function requestComparison(path: string, body?: unknown): Promise<ComparisonResponse> {
+  if (body === undefined) return request<ComparisonResponse>(path);
+  return mutate<ComparisonResponse>(path, 'POST', body);
+}
 
 async function mutate<T>(path: string, method: 'POST' | 'DELETE', body?: unknown): Promise<T> {
   const response = await fetch(path, {
@@ -194,7 +201,7 @@ function defaultDays(): Day[] {
 export function WeeklyPlanner({ user, onSignOut }: { user: User; onSignOut: () => void }) {
   const [weekStart, setWeekStart] = useState(previousWeekStart);
   const [viewMode, setViewMode] = useState<'week' | 'month'>('week');
-  const [page, setPage] = useState<'planning' | 'settings'>('planning');
+  const [page, setPage] = useState<'planning' | 'settings' | 'comparison'>('planning');
   const [settingsRevision, setSettingsRevision] = useState(0);
   const [monthCursor, setMonthCursor] = useState(() => {
     const date = dateFromValue(previousWeekStart());
@@ -426,11 +433,17 @@ export function WeeklyPlanner({ user, onSignOut }: { user: User; onSignOut: () =
         <div className="weekly-brand"><span className="weekly-brand-mark" aria-hidden="true">◷</span><span>Suivi heures</span></div>
         <nav className="weekly-nav" aria-label="Navigation principale">
           <button type="button" className={page === 'planning' ? 'weekly-nav-current' : ''} aria-current={page === 'planning' ? 'page' : undefined} onClick={() => setPage('planning')}>Planning</button>
+          <button type="button" className={page === 'comparison' ? 'weekly-nav-current' : ''} aria-current={page === 'comparison' ? 'page' : undefined} onClick={() => setPage('comparison')}>Relevé d’heures</button>
           <button type="button" className={page === 'settings' ? 'weekly-nav-current' : ''} aria-current={page === 'settings' ? 'page' : undefined} onClick={() => setPage('settings')}>Réglages</button>
         </nav>
         <div className="weekly-user"><span>{user.firstName} {user.lastName}</span><button className="text-button" type="button" onClick={onSignOut}>Se déconnecter</button></div>
       </header>
 
+      {page === 'comparison' && <div className="weekly-main">
+        <Suspense fallback={<p role="status">Chargement du relevé…</p>}>
+          <PeriodComparison request={requestComparison} />
+        </Suspense>
+      </div>}
       {page === 'settings' && <div className="weekly-main"><PersonalSettings request={requestSettings} onSave={() => {
         if (!dirty) setSettingsRevision((revision) => revision + 1);
         setCalendarRevision((revision) => revision + 1);
@@ -541,7 +554,7 @@ export function WeeklyPlanner({ user, onSignOut }: { user: User; onSignOut: () =
         {message && <p className="week-notice" role="status">{message}</p>}
       </div>
 
-      <footer className="weekly-page-foot">Version 0.4.1 · Réglages personnels</footer>
+      <footer className="weekly-page-foot">Version 0.5.0 · Relevé d’heures</footer>
 
       {selectedDay && dayDraft && (
         <div className="week-modal-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) closeEditor(); }}>

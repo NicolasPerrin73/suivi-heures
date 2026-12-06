@@ -83,28 +83,47 @@ export function summarizeWeek(weekStart, days, absences, settings = defaultSetti
   let premiumMinutes = 0;
   let premiumMinutesWithinSchedule = 0;
   const minutesByRate = new Map();
-  const addRate = (rate, minutes) => {
-    if (minutes > 0) minutesByRate.set(rate, (minutesByRate.get(rate) ?? 0) + minutes);
+  const rateBreakdownByDate = [];
+  const ordinaryDays = [];
+  const addRate = (date, rate, minutes) => {
+    if (minutes <= 0) return;
+    rateBreakdownByDate.push({ date, rate, minutes });
+    if (rate !== null) minutesByRate.set(rate, (minutesByRate.get(rate) ?? 0) + minutes);
   };
 
-  for (const [date, minutes] of workedByDate) {
+  for (const [date, minutes] of [...workedByDate].sort(([a], [b]) => a.localeCompare(b))) {
     const weekday = (new Date(`${date}T00:00:00Z`).getUTCDay() + 6) % 7;
     const rate = Math.max(weekday === 6 ? settings.sundayRate : 100, holidayName(date) ? settings.holidayRate : 100);
-    if (rate === 100) continue;
+    if (rate === 100) {
+      ordinaryDays.push({ date, minutes });
+      continue;
+    }
     premiumMinutes += minutes;
-    addRate(rate, minutes);
+    addRate(date, rate, minutes);
     // Les heures majorées remplissent au plus l'horaire prévu à cette date.
     // Le surplus garde son taux et ne masque pas un dépassement sur un autre jour.
     if (date <= weekEnd) premiumMinutesWithinSchedule += Math.min(minutes, plannedByDate.get(date) ?? 0);
   }
 
   const minutesForThreshold = totalMinutes - premiumMinutes + premiumMinutesWithinSchedule;
-  const overtimeMinutes = Math.max(0, minutesForThreshold - weeklyThreshold);
+  const ordinaryMinutes = workedMinutes - premiumMinutes;
+  const overtimeMinutes = Math.min(ordinaryMinutes, Math.max(0, minutesForThreshold - weeklyThreshold));
   const unallocatedMinutes = settings.firstTierMinutes === null ? overtimeMinutes : 0;
-  if (settings.firstTierMinutes !== null) {
-    const firstTier = Math.min(overtimeMinutes, settings.firstTierMinutes);
-    addRate(125, firstTier);
-    addRate(150, overtimeMinutes - firstTier);
+  // Le dépassement ordinaire est affecté aux dernières minutes ordinaires travaillées.
+  let ordinaryBeforeOvertime = ordinaryMinutes - overtimeMinutes;
+  let firstTierRemaining = settings.firstTierMinutes;
+  for (const { date, minutes } of ordinaryDays) {
+    const regular = Math.min(ordinaryBeforeOvertime, minutes);
+    ordinaryBeforeOvertime -= regular;
+    const overtime = minutes - regular;
+    if (firstTierRemaining === null) {
+      addRate(date, null, overtime);
+    } else {
+      const firstTier = Math.min(overtime, firstTierRemaining);
+      firstTierRemaining -= firstTier;
+      addRate(date, 125, firstTier);
+      addRate(date, 150, overtime - firstTier);
+    }
   }
   return {
     workedMinutes,
@@ -116,6 +135,7 @@ export function summarizeWeek(weekStart, days, absences, settings = defaultSetti
     sundayRate: settings.sundayRate,
     unallocatedMinutes,
     rateBreakdown: [...minutesByRate].map(([rate, minutes]) => ({ rate, minutes })).sort((a, b) => a.rate - b.rate),
+    rateBreakdownByDate,
     totalOvertimeAndPremium: overtimeMinutes + premiumMinutes,
   };
 }

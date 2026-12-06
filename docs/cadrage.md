@@ -1,7 +1,7 @@
 # Cadrage — Suivi des heures
 
-Version du document : 0.4.1, 6 décembre 2026
-État : la v0.4.0 ajoute en local les réglages individuels et les couleurs par motif. La mise en production suit la procédure par étapes.
+Version du document : 0.5.0, 6 décembre 2026
+État : la v0.5.0 ajoute en local le relevé de comparaison par période. La mise en production suit la procédure par étapes.
 
 ## Objectif
 
@@ -48,12 +48,15 @@ Application web officieuse de suivi individuel des heures pointées, pour vérif
 - L’application ventile par défaut les huit premières heures supplémentaires calculées à 125 % et les suivantes à 150 %. Ce réglage est modifiable. Le repère de huit heures est le barème supplétif du Code du travail, repris par le Code du travail numérique pour les commerces de gros.
 - Aucun décompte annualisé n’est connu à ce stade. Le contrat comporte 2,5 jours de RTT par an.
 
-### Comparaison avec la paie
+### Relevé d’heures
 
 - Pas de saisie des montants ou des heures inscrits sur le bulletin.
 - L’utilisateur choisit librement une période de pointage à comparer à une paie mensuelle.
 - La période de pointage peut traverser des semaines et ne correspond pas nécessairement au mois du bulletin.
 - L’écran présente les heures de l’application ventilées par taux pour faciliter la comparaison manuelle avec le bulletin.
+- Chaque semaine de la période affiche son compteur et ses taux. Si elle est partiellement couverte, le relevé affiche aussi le sous-total retenu pour les dates sélectionnées. Les semaines non validées sont repérées individuellement.
+- La date d’acquisition filtre les heures après le calcul de la semaine entière. Le dépassement ordinaire est affecté aux dernières minutes ordinaires travaillées, en commençant par le taux à 125 %. Les heures du dimanche et des fériés suivent leur date de travail, y compris après minuit.
+- Seules les semaines validées alimentent le relevé. L’historique personnel conserve les dates et le mois indicatif des périodes consultées. Reprendre une période relance le calcul avec les pointages enregistrés et les règles applicables à chaque semaine.
 
 ## Périmètre visuel validé
 
@@ -80,7 +83,7 @@ Application web officieuse de suivi individuel des heures pointées, pour vérif
 ## Points restant à traiter avant la mise en production
 
 1. Confirmer, à partir du contrat ou d'un document RH, comment les 37 h 30 hebdomadaires et les 2,5 jours de RTT annuels sont organisés. Le seuil personnel de comparaison reste 37 h 30 selon la décision de l'utilisateur; ce réglage ne prétend pas établir le seuil légal.
-2. Pour la v0.4.0, appliquer `005_user_calculation_settings.sql`. Les heures supplémentaires sont réparties entre 125 % et 150 % dès que la durée du premier taux est définie. La comparaison de paie reste une étape dédiée.
+2. Pour la v0.4.0, appliquer `005_user_calculation_settings.sql`. Les heures supplémentaires sont réparties entre 125 % et 150 % dès que la durée du premier taux est définie. Pour la comparaison, appliquer aussi la migration `006_comparison_history.sql`.
 
 ## Vérification documentaire — heures supplémentaires et jours fériés
 

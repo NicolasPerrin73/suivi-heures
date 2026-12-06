@@ -189,6 +189,51 @@ button:focus-visible { outline: 3px solid rgba(29,143,129,.42); outline-offset: 
 .settings-toggle input:checked { justify-content: flex-end; background: #087c69; }
 .settings-toggle input:focus-visible { outline: 2px solid #087c69; outline-offset: 3px; }
 .settings-footer { display: flex; justify-content: flex-end; }
+.comparison-page { display: grid; gap: 16px; }
+.comparison-fields { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.comparison-fields input { min-width: 0; width: 100%; }
+.comparison-form .settings-footer { margin-top: 16px; }
+.comparison-table { width: 100%; border-collapse: collapse; margin-top: 12px; font-size: 14px; }
+.comparison-table th, .comparison-table td { padding: 10px 12px; border-bottom: 1px solid var(--line); text-align: left; }
+.comparison-table th:last-child, .comparison-table td:last-child { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.comparison-table thead { color: var(--muted); font-size: 13px; }
+.comparison-table tfoot { background: var(--accent-soft); font-weight: 700; }
+.comparison-result .comparison-warning { margin-top: 10px; padding: 9px 12px; border-radius: 6px; background: #fff3d4; color: #69480d; }
+.comparison-history ul { list-style: none; margin: 0; padding: 0; }
+.comparison-history li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 0; }
+.comparison-history li + li { border-top: 1px solid var(--line); }
+.comparison-history .comparison-history-result { margin-top: 5px; }
+.comparison-history-result strong { color: var(--ink); }
+.comparison-history-rates { display: flex; flex-wrap: wrap; gap: 5px; }
+.comparison-history-rates:not(:empty) { margin: 4px 0; }
+.comparison-history-rates span { padding: 3px 7px; border-radius: 5px; background: var(--accent-soft); color: var(--accent-dark); font-size: 12px; }
+.comparison-result-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.statement-dialog { width: min(840px, calc(100% - 24px)); max-height: calc(100dvh - 24px); padding: 16px; border: 1px solid var(--line); border-radius: 12px; background: var(--paper); color: var(--ink); }
+.statement-dialog::backdrop { background: rgb(21 42 57 / 46%); }
+.statement-dialog-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; margin-bottom: 8px; }
+.statement-dialog-head h2 { font-size: 18px; margin: 0; }
+.statement-dialog-head p, .statement-excluded { font-size: 12px; margin: 3px 0 6px; }
+.statement-dialog-head p { color: var(--muted); }
+.statement-excluded { color: #69480d; }
+.statement-table-scroll { overflow-x: auto; }
+.statement-table { width: 100%; border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; }
+.statement-table th, .statement-table td { padding: 6px 8px; border-bottom: 1px solid var(--line); text-align: right; white-space: nowrap; }
+.statement-table th:first-child { text-align: left; min-width: 105px; white-space: normal; }
+.statement-table th small { color: var(--muted); font-weight: 400; font-size: 12px; margin-left: 6px; }
+.statement-row-detail { font-size: 12px; margin-left: 6px; }
+.statement-table tfoot { background: var(--accent-soft); font-weight: 700; }
+.statement-cell-total { color: var(--accent-dark); font-weight: 700; }
+.statement-expanded td { text-align: left; white-space: normal; background: #f2f6f8; }
+.statement-expanded dl { display: flex; flex-wrap: wrap; gap: 5px 16px; margin: 0; }
+.statement-expanded dt, .statement-credits { color: var(--muted); font-size: 12px; }
+.statement-expanded dd { margin: 0; }
+.statement-week-pages { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-top: 10px; font-size: 13px; }
+@media (max-width: 680px) {
+  .comparison-fields { grid-template-columns: minmax(0, 1fr); }
+  .weekly-nav { flex-wrap: wrap; }
+  .statement-table th small { display: block; margin-left: 0; }
+  .statement-row-detail { margin-left: 0; }
+}
 @media (max-width: 480px) {
   .settings-panel { padding: 14px; }
   .settings-row { flex-wrap: wrap; }

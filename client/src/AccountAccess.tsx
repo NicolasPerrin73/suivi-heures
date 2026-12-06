@@ -277,7 +277,7 @@ export function AccountAccess() {
           </div>
         </section>
       </div>
-      <footer className="page-foot">Version 0.4.1 · Réglages personnels</footer>
+      <footer className="page-foot">Version 0.5.0 · Relevé d’heures</footer>
     </main>
   );
 }

@@ -10,6 +10,7 @@ import nodemailer from 'nodemailer';
 import { dateOffset, defaultWeekDays, summarizeWeek, weekHolidays } from './week-calculation.js';
 import { timeToMinutes, validateWeekDays } from './work-schedule.js';
 import { defaultSettings, validateCalculationSettings } from './calculation-settings.js';
+import { mondayOfDate, summarizePeriod } from './period-comparison.js';
 
 const scrypt = promisify(crypto.scrypt);
 const app = express();
@@ -114,8 +115,11 @@ async function calculationSettingsAt(database, userId, date) {
     'SELECT settings FROM user_calculation_settings WHERE user_id = ? AND effective_from <= ? ORDER BY effective_from DESC LIMIT 1',
     [userId, date],
   );
-  if (!row) return defaultSettings;
-  const saved = typeof row.settings === 'string' ? JSON.parse(row.settings) : row.settings;
+  return row ? parseSavedSettings(row.settings) : defaultSettings;
+}
+
+function parseSavedSettings(value) {
+  const saved = typeof value === 'string' ? JSON.parse(value) : value;
   return { ...defaultSettings, ...saved, firstTierMinutes: saved.firstTierMinutes ?? defaultSettings.firstTierMinutes };
 }
 const absenceTypes = new Set(['paid_leave', 'rtt', 'sick_leave', 'work_accident', 'family_leave', 'training', 'other']);
@@ -247,7 +251,7 @@ async function authenticatedUser(req, res, next) {
 app.get('/api/health', async (_req, res, next) => {
   try {
     await pool.query('SELECT 1');
-    res.json({ status: 'ok', version: '0.4.1' });
+    res.json({ status: 'ok', version: '0.5.0' });
   } catch (error) { next(error); }
 });
 
@@ -555,6 +559,95 @@ app.put('/api/weeks/:weekStart', authenticatedUser, limitRequests('week-save', 3
       absences: saveAbsences,
       holidays: weekHolidays(weekStart),
     });
+  } catch (error) {
+    if (connection) await connection.rollback();
+    next(error);
+  } finally { connection?.release(); }
+});
+
+async function comparisonHistory(database, userId) {
+  const rows = await database.query(
+    `SELECT CAST(period_start AS CHAR) AS periodStart, CAST(period_end AS CHAR) AS periodEnd,
+            NULLIF(payslip_month, '') AS payslipMonth, JSON_REMOVE(result, '$.detail') AS result
+     FROM user_period_comparisons WHERE user_id = ?
+     ORDER BY compared_at DESC, period_end DESC, period_start DESC, payslip_month DESC LIMIT 12`,
+    [userId],
+  );
+  return rows.map(({ result, ...period }) => ({
+    ...period,
+    result: typeof result === 'string' ? JSON.parse(result) : result,
+  }));
+}
+
+app.get('/api/comparisons', authenticatedUser, async (req, res, next) => {
+  try { return res.json({ history: await comparisonHistory(pool, req.user.id) }); }
+  catch (error) { next(error); }
+});
+
+app.post('/api/comparisons', authenticatedUser, limitRequests('period-comparison', 60, 60 * 1000), async (req, res, next) => {
+  const from = parseDateValue(req.body?.from);
+  const to = parseDateValue(req.body?.to);
+  const payslipMonth = req.body?.payslipMonth ?? '';
+  if (!from || !to || from > to) return res.status(400).json({ error: 'Choisis une date de début et une date de fin dans le bon ordre.' });
+  if (typeof payslipMonth !== 'string' || (payslipMonth !== '' && !parseDateValue(`${payslipMonth}-01`))) {
+    return res.status(400).json({ error: 'Le mois du bulletin est invalide.' });
+  }
+  const userId = req.user.id;
+  const firstMonday = mondayOfDate(from);
+  // Une plage du dimanche précédent peut se poursuivre après minuit le lundi.
+  const firstLoadedMonday = firstMonday === from ? dateOffset(firstMonday, -7) : firstMonday;
+  const lastMonday = mondayOfDate(to);
+  let connection;
+  try {
+    connection = await pool.getConnection();
+    await connection.beginTransaction();
+    const rows = await connection.query(
+      `SELECT CAST(w.week_start AS CHAR) AS week_start, d.weekday, d.day_type,
+              d.start_time, d.break_start, d.break_end, d.end_time, d.worked_minutes
+       FROM weekly_entries AS w JOIN weekly_entry_days AS d ON d.weekly_entry_id = w.id
+       WHERE w.user_id = ? AND w.week_start BETWEEN ? AND ?
+       ORDER BY w.week_start, d.weekday`,
+      [userId, firstLoadedMonday, lastMonday],
+    );
+    const absenceRows = await connection.query(
+      `SELECT absence_date, absence_type, duration_type, half_day, start_time, end_time, comment
+       FROM user_absences WHERE user_id = ? AND absence_type <> 'unworked_holiday'
+       AND absence_date BETWEEN ? AND ?`,
+      [userId, firstLoadedMonday, dateOffset(lastMonday, 6)],
+    );
+    const settingsRows = await connection.query(
+      `SELECT CAST(effective_from AS CHAR) AS effective_from, settings
+       FROM user_calculation_settings WHERE user_id = ? AND effective_from <= ? ORDER BY effective_from`,
+      [userId, lastMonday],
+    );
+    const weeks = new Map();
+    for (const row of rows) {
+      if (!weeks.has(row.week_start)) weeks.set(row.week_start, { weekStart: row.week_start, days: [], absences: [] });
+      weeks.get(row.week_start).days.push(formatWeekDay(row));
+    }
+    for (const row of absenceRows) {
+      const absence = formatAbsence(row);
+      weeks.get(mondayOfDate(absence.date))?.absences.push(absence);
+    }
+    let activeSettings = defaultSettings;
+    let settingsIndex = 0;
+    for (const week of weeks.values()) {
+      while (settingsIndex < settingsRows.length && settingsRows[settingsIndex].effective_from <= week.weekStart) {
+        activeSettings = parseSavedSettings(settingsRows[settingsIndex].settings);
+        settingsIndex += 1;
+      }
+      week.settings = activeSettings;
+    }
+    const report = summarizePeriod(from, to, weeks.values());
+    const { totalMinutes, rateBreakdown, unallocatedMinutes, missingWeeks } = report;
+    await connection.query(
+      `INSERT INTO user_period_comparisons (user_id, period_start, period_end, payslip_month, result)
+       VALUES (?, ?, ?, ?, ?) ON DUPLICATE KEY UPDATE result = VALUES(result), compared_at = UTC_TIMESTAMP(6)`,
+      [userId, from, to, payslipMonth, JSON.stringify({ totalMinutes, rateBreakdown, unallocatedMinutes, missingWeeks })],
+    );
+    const history = await comparisonHistory(connection, userId);
+    await connection.commit();
+    return res.json({ report, history });
   } catch (error) {
     if (connection) await connection.rollback();
     next(error);

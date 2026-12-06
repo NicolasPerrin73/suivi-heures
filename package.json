@@ -1,6 +1,6 @@
 {
   "name": "suivi-heures",
-  "version": "0.4.1",
+  "version": "0.5.0",
   "private": true,
   "type": "module",
   "engines": { "node": ">=26.13.1 <27" },
