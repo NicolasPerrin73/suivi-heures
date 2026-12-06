@@ -275,7 +275,7 @@ export function AccountAccess() {
           </div>
         </section>
       </div>
-      <footer className="page-foot">Version 0.1.2 · Accès aux comptes</footer>
+      <footer className="page-foot">Version 0.1.3 · Accès aux comptes</footer>
     </main>
   );
 }

@@ -1,4 +1,4 @@
-# Suivi heures — v0.1.2
+# Suivi heures — v0.1.3
 
 Application personnelle de saisie et de comparaison des heures. Cette première livraison met en place le socle technique et l’accès aux comptes.
 
@@ -59,4 +59,4 @@ Les parcours d’inscription et de réinitialisation nécessitent un SMTP config
 
 ## Version
 
-`0.1.2` — parcours d’inscription, confirmation d’adresse et navigation de compte fluidifiés.
+`0.1.3` — correction de l’identifiant transmis lors de la confirmation du compte.

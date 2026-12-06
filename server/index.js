@@ -156,7 +156,7 @@ async function authenticatedUser(req, res, next) {
 app.get('/api/health', async (_req, res, next) => {
   try {
     await pool.query('SELECT 1');
-    res.json({ status: 'ok', version: '0.1.2' });
+    res.json({ status: 'ok', version: '0.1.3' });
   } catch (error) { next(error); }
 });
 
@@ -229,9 +229,9 @@ app.post('/api/auth/verify', limitRequests('verify', 10, 60 * 60 * 1000), async 
       return res.status(400).json({ error: 'Ce lien a déjà été utilisé ou a expiré. Tu peux demander un nouvel e-mail de confirmation.' });
     }
     const account = rows[0];
-    await connection.query('UPDATE users SET email_verified_at = COALESCE(email_verified_at, UTC_TIMESTAMP()) WHERE id = ?', [account.user_id]);
+    await connection.query('UPDATE users SET email_verified_at = COALESCE(email_verified_at, UTC_TIMESTAMP()) WHERE id = ?', [account.id]);
     await connection.query('DELETE FROM auth_tokens WHERE token_hash = ?', [tokenHash(value)]);
-    await createSession(connection, account.user_id, res);
+    await createSession(connection, account.id, res);
     await connection.commit();
     return res.json({ user: publicUser(account) });
   } catch (error) {

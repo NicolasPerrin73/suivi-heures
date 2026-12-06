@@ -1,7 +1,7 @@
 # Cadrage — Suivi des heures
 
-Version du document : 0.1.2, 6 décembre 2026
-État : la v0.1.1 est déployée en production. La v0.1.2 améliore l’inscription et la confirmation de compte; les modifications sont en cours de vérification sur la branche `v0.1` et ne sont pas encore commitées ni déployées.
+Version du document : 0.1.3, 6 décembre 2026
+État : la v0.1.1 est déployée en production. La v0.1.2 est committée et poussée sur `v0.1`; la v0.1.3 corrige une erreur d’identifiant découverte pendant la vérification locale de la confirmation du compte.
 
 ## Objectif
 
@@ -61,8 +61,8 @@ Application web officieuse de suivi individuel des heures pointées, pour vérif
 
 ## Environnement technique préparé
 
-- Dépôt GitHub `NicolasPerrin73/suivi-heures`, clone local dans `D:\Documents\Dev\planning\suivi-heures`. La production suit `main`; le travail de correction v0.1.2 est effectué sur `v0.1`.
-- Le socle v0.1.0 et la correction v0.1.1 sont poussés. La v0.1.1 est déployée en production.
+- Dépôt GitHub `NicolasPerrin73/suivi-heures`, clone local dans `D:\Documents\Dev\planning\suivi-heures`. La production suit `main`; le travail de correction v0.1.3 est effectué sur `v0.1`.
+- Les versions v0.1.0, v0.1.1 et v0.1.2 sont poussées. La v0.1.1 est déployée en production.
 - Sous-domaine : `planning.minidev.fr`.
 - Le DNS et l’hébergement Plesk ont été configurés pendant la préparation; certificat Let's Encrypt obtenu pour le sous-domaine.
 - Plesk Git utilise la clé de déploiement en lecture seule; pull et déploiement manuels.
@@ -91,4 +91,4 @@ La préférence déjà validée pour l'application reste de ne pas cumuler les m
 
 ## Règle de conduite
 
-Chaque étape de réalisation nécessite une validation explicite distincte de l’utilisateur. La validation de v0.1.2 n’autorise pas les étapes fonctionnelles suivantes.
+Chaque étape de réalisation nécessite une validation explicite distincte de l’utilisateur. La validation de v0.1.3 n’autorise pas les étapes fonctionnelles suivantes.
