@@ -18,12 +18,16 @@ type Week = {
   creditedMinutes: number;
   totalMinutes: number;
   overtimeMinutes: number;
+  totalOvertimeAndPremium: number;
+  holidays: { date: string; name: string }[];
+  premiumMinutes: number;
+  premiumRate: number;
   days: Day[];
   absences: Absence[];
 };
 
-type AbsenceType = 'paid_leave' | 'rtt' | 'sick_leave' | 'work_accident' | 'family_leave' | 'training' | 'other' | 'unworked_holiday';
-type EditorMode = 'work' | 'rest' | 'absence' | 'holiday';
+type AbsenceType = 'paid_leave' | 'rtt' | 'sick_leave' | 'work_accident' | 'family_leave' | 'training' | 'other';
+type EditorMode = 'work' | 'rest' | 'absence';
 type Absence = {
   date: string;
   type: AbsenceType;
@@ -38,10 +42,10 @@ type MonthEntry = { day: Day; validated: boolean };
 
 const absenceLabels: Record<AbsenceType, string> = {
   paid_leave: 'Congé payé (CP)', rtt: 'RTT', sick_leave: 'Arrêt maladie', work_accident: 'Accident du travail',
-  family_leave: 'Congé familial', training: 'Formation', other: 'Autre absence', unworked_holiday: 'Jour férié non travaillé',
+  family_leave: 'Congé familial', training: 'Formation', other: 'Autre absence',
 };
 const absenceShortLabels: Record<AbsenceType, string> = {
-  paid_leave: 'CP', rtt: 'RTT', sick_leave: 'Maladie', work_accident: 'Accident', family_leave: 'Congé familial', training: 'Formation', other: 'Absence', unworked_holiday: 'Férié',
+  paid_leave: 'CP', rtt: 'RTT', sick_leave: 'Maladie', work_accident: 'Accident', family_leave: 'Congé familial', training: 'Formation', other: 'Absence',
 };
 
 const weekdayNames = ['Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi', 'Dimanche'];
@@ -192,6 +196,7 @@ export function WeeklyPlanner({ user, onSignOut }: { user: User; onSignOut: () =
   });
   const [days, setDays] = useState<Day[]>(defaultDays);
   const [absences, setAbsences] = useState<Absence[]>([]);
+  const [monthHolidays, setMonthHolidays] = useState<Week['holidays']>([]);
   const [monthAbsences, setMonthAbsences] = useState<Absence[]>([]);
   const [calendarRevision, setCalendarRevision] = useState(0);
   const [weekTotals, setWeekTotals] = useState<Week | null>(null);
@@ -248,6 +253,7 @@ export function WeeklyPlanner({ user, onSignOut }: { user: User; onSignOut: () =
         }));
         setMonthEntries(entries);
         setMonthAbsences(weeks.flatMap((week) => week.absences));
+        setMonthHolidays(weeks.flatMap((week) => week.holidays));
       })
       .catch((reason) => {
         if (active) setError(reason instanceof Error ? reason.message : 'Le calendrier n’a pas pu être chargé.');
@@ -276,7 +282,7 @@ export function WeeklyPlanner({ user, onSignOut }: { user: User; onSignOut: () =
     setDayDraft({ ...day });
     setSelectedDate(date);
     const existingAbsence = absenceOverride || absences.find((item) => item.date === date);
-    setEditorMode(existingAbsence?.type === 'unworked_holiday' ? 'holiday' : existingAbsence ? 'absence' : day.type);
+    setEditorMode(existingAbsence ? 'absence' : day.type);
     setAbsenceDraft(existingAbsence ? {
       startDate: date, endDate: date, type: existingAbsence.type, durationType: existingAbsence.durationType,
       halfDay: existingAbsence.halfDay, startTime: existingAbsence.startTime || '08:00', endTime: existingAbsence.endTime || '12:00', comment: existingAbsence.comment,
@@ -297,14 +303,11 @@ export function WeeklyPlanner({ user, onSignOut }: { user: User; onSignOut: () =
   async function applyDay(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!dayDraft || !absenceDraft || absenceSaving) return;
-    if (editorMode === 'absence' || editorMode === 'holiday') {
+    if (editorMode === 'absence') {
       setAbsenceSaving(true);
       setError('');
       try {
-        const draft: AbsenceDraft = editorMode === 'holiday'
-          ? { ...defaultAbsenceDraft(selectedDate), type: 'unworked_holiday' }
-          : absenceDraft;
-        const result = await mutate<{ absences: Absence[] }>('/api/absences', 'POST', draft);
+        const result = await mutate<{ absences: Absence[] }>('/api/absences', 'POST', absenceDraft);
         const savedByDate = new Map(result.absences.map((absence) => [absence.date, absence]));
         const affected = result.absences.filter((absence) => absence.date >= weekStart && absence.date <= shiftDate(weekStart, 6));
         setAbsences((current) => [...current.filter((item) => !savedByDate.has(item.date)), ...affected]);
@@ -322,7 +325,7 @@ export function WeeklyPlanner({ user, onSignOut }: { user: User; onSignOut: () =
           setValidated(false);
           setDirty(true);
         }
-        setMessage(editorMode === 'holiday' ? 'Jour férié non travaillé enregistré.' : 'Absence enregistrée.');
+        setMessage('Absence enregistrée.');
         closeEditor();
       } catch (reason) {
         setError(reason instanceof Error ? reason.message : 'L’absence n’a pas pu être enregistrée. Réessaie.');
@@ -369,8 +372,8 @@ export function WeeklyPlanner({ user, onSignOut }: { user: User; onSignOut: () =
   }
 
   const totalsCounted = validated && !dirty && !loading;
-  const { workedMinutes, creditedMinutes, totalMinutes, overtimeMinutes } = weekTotals ?? {
-    workedMinutes: 0, creditedMinutes: 0, totalMinutes: 0, overtimeMinutes: 0,
+  const { workedMinutes, creditedMinutes, totalMinutes, overtimeMinutes, premiumMinutes, totalOvertimeAndPremium } = weekTotals ?? {
+    workedMinutes: 0, creditedMinutes: 0, totalMinutes: 0, overtimeMinutes: 0, premiumMinutes: 0, totalOvertimeAndPremium: 0,
   };
   const label = weekNumber(weekStart);
   const formattedDays = days.map((day) => ({ day, date: formatDayDate(weekStart, day.weekday) }));
@@ -378,6 +381,8 @@ export function WeeklyPlanner({ user, onSignOut }: { user: User; onSignOut: () =
   const monthLabel = monthName(monthCursor);
   const absenceByDate = new Map(absences.map((absence) => [absence.date, absence]));
 
+  const weekHolidayByDate = new Map(weekTotals?.holidays.map(({ date, name }) => [date, name]));
+  const monthHolidayByDate = new Map(monthHolidays.map(({ date, name }) => [date, name]));
   const monthAbsenceByDate = new Map(monthAbsences.map((absence) => [absence.date, absence]));
 
   async function openCalendarDate(date: string) {
@@ -437,7 +442,12 @@ export function WeeklyPlanner({ user, onSignOut }: { user: User; onSignOut: () =
         {viewMode === 'week' && <section className={`week-summary ${totalsCounted ? 'is-validated' : ''}`} aria-label="Compteurs de la semaine" aria-live="polite">
           <div className="week-summary-item"><span className="week-summary-label">Heures comptabilisées</span><strong>{totalsCounted ? formatDuration(totalMinutes) : '—'}</strong>{totalsCounted && creditedMinutes > 0 && <small className="week-summary-breakdown">{formatDuration(workedMinutes)} travaillées + {formatDuration(creditedMinutes)} de CP</small>}</div>
           <div className="week-summary-divider" aria-hidden="true" />
-          <div className="week-summary-item"><span className="week-summary-label">Au-dessus de 37 h 30</span><strong>{totalsCounted ? formatDuration(overtimeMinutes) : 'À valider'}</strong></div>
+          <div className="week-summary-item">
+            <span className="week-summary-label">Total des heures supplémentaires et majorées</span>
+            <strong>{totalsCounted ? formatDuration(totalOvertimeAndPremium) : 'À valider'}</strong>
+            {totalsCounted && premiumMinutes > 0 && <small className="week-summary-breakdown">{formatDuration(premiumMinutes)} à {weekTotals?.premiumRate} %</small>}
+            {totalsCounted && overtimeMinutes > 0 && <small className="week-summary-breakdown">{formatDuration(overtimeMinutes)} à répartir entre 125 % et 150 %</small>}
+          </div>
           <p className="week-summary-note">{totalsCounted ? 'Semaine validée · heures ajoutées aux compteurs' : 'Préremplissage et modifications non comptabilisés avant validation'}</p>
         </section>}
 
@@ -452,14 +462,16 @@ export function WeeklyPlanner({ user, onSignOut }: { user: User; onSignOut: () =
               const isPrefill = !validated && !dirty && day.type === 'work' && day.start === '08:00' && day.end === '16:15';
               const lines = day.type === 'work' && day.start && day.breakStart && day.breakEnd && day.end;
               const absence = absenceByDate.get(shiftDate(weekStart, day.weekday));
+              const holiday = weekHolidayByDate.get(shiftDate(weekStart, day.weekday));
               const fullDayAbsence = absence?.durationType === 'full_day';
               return (
                 <button key={day.weekday} type="button" className={`week-day ${day.type === 'rest' ? 'is-rest' : ''}`} onClick={() => openEditor(day)} aria-label={`Modifier ${weekdayNames[day.weekday]} ${date}`}>
                   <span className="week-day-heading"><span>{weekdayNames[day.weekday].slice(0, 3)}.</span><time>{date}</time></span>
-                  <span className="week-day-status">{fullDayAbsence ? 'Absence complète' : day.type === 'rest' ? 'Repos habituel' : isPrefill ? 'Prérempli' : validated && !dirty ? 'Validée' : 'À valider'}</span>
+                  <span className="week-day-status">{fullDayAbsence ? 'Absence complète' : day.type === 'rest' ? (holiday ? 'Férié non travaillé' : 'Repos habituel') : isPrefill ? 'Prérempli' : validated && !dirty ? 'Validée' : 'À valider'}</span>
+                  {holiday && <span className="week-day-absence">{holiday}</span>}
                   {absence && <span className="week-day-absence">{absenceLabels[absence.type]} · {absence.durationType === 'full_day' ? 'journée' : absence.durationType === 'half_day' ? (absence.halfDay === 'morning' ? 'matin' : 'après-midi') : `${absence.startTime}–${absence.endTime}`}</span>}
                   {lines ? <><span className="week-day-time">{day.start} – {day.breakStart}</span><span className="week-day-time">{day.breakEnd} – {day.end}</span><span className="week-day-total">{formatDuration(day.minutes)}</span></>
-                    : <><span className="week-day-time">Aucune plage travaillée</span>{!fullDayAbsence && <span className="week-day-time week-day-secondary">Le repos ne compte pas comme temps travaillé</span>}<span className="week-day-total">{fullDayAbsence ? 'Modifier l’absence' : 'Ajouter des heures'}</span></>}
+                    : <><span className="week-day-time">Aucune plage travaillée</span>{!fullDayAbsence && !holiday && <span className="week-day-time week-day-secondary">Le repos ne compte pas comme temps travaillé</span>}<span className="week-day-total">{fullDayAbsence ? 'Modifier l’absence' : 'Ajouter des heures'}</span></>}
                 </button>
               );
             })}
@@ -479,21 +491,23 @@ export function WeeklyPlanner({ user, onSignOut }: { user: User; onSignOut: () =
                   const draftDay = isSelectedWeek && dirty ? days.find((day) => shiftDate(weekStart, day.weekday) === date) : undefined;
                   const entry = draftDay ? { day: draftDay, validated: false } : monthEntries[date];
                   const absence = isSelectedWeek ? absenceByDate.get(date) : monthAbsenceByDate.get(date);
+                  const holiday = monthHolidayByDate.get(date);
                   const isOutside = dateFromValue(date).getMonth() !== monthCursor.getMonth();
                   const isWeekend = [0, 6].includes(dateFromValue(date).getDay());
                   const showHours = entry?.validated && entry.day.type === 'work';
-                  return <button key={date} type="button" className={`month-calendar-day ${isOutside ? 'is-outside' : ''} ${isWeekend ? 'is-weekend' : ''} ${absence ? 'has-absence' : ''} ${!entry?.validated && entry?.day.type === 'work' ? 'is-draft' : ''}`} onClick={() => void openCalendarDate(date)} aria-label={`${dayName(date)} ${dateLabel(date)}${absence ? `, ${absenceLabels[absence.type]}` : ''}${showHours ? `, ${formatDuration(entry.day.minutes)}` : ''}`}>
+                  return <button key={date} type="button" className={`month-calendar-day ${isOutside ? 'is-outside' : ''} ${isWeekend ? 'is-weekend' : ''} ${absence || holiday ? 'has-absence' : ''} ${!entry?.validated && entry?.day.type === 'work' ? 'is-draft' : ''}`} onClick={() => void openCalendarDate(date)} aria-label={`${dayName(date)} ${dateLabel(date)}${holiday ? `, ${holiday}` : ''}${absence ? `, ${absenceLabels[absence.type]}` : ''}${showHours ? `, ${formatDuration(entry.day.minutes)}` : ''}`}>
                     <span className="month-day-number">{dateFromValue(date).getDate()}</span>
                     {showHours && <span className="month-day-hours">{formatDuration(entry.day.minutes)}</span>}
                     {!entry?.validated && entry?.day.type === 'work' && <span className="month-day-draft-hours">{formatDuration(entry.day.minutes)} · brouillon</span>}
-                    {!showHours && !absence && entry?.day.type === 'rest' && <span className="month-day-status">Repos</span>}
+                    {holiday && <span className="month-day-absence" title={holiday}>{holiday}</span>}
+                    {!showHours && !absence && !holiday && entry?.day.type === 'rest' && <span className="month-day-status">Repos</span>}
                     {absence && <span className="month-day-absence">{absenceShortLabels[absence.type]}{absence.durationType === 'half_day' ? ' · ½' : absence.durationType === 'hourly' ? ' · h' : ''}</span>}
                   </button>;
                 })}
               </div>;
             })}
           </section>
-          <div className="month-legend"><span><i className="legend-work" />Semaine validée · comptée</span><span><i className="legend-draft" />Brouillon · non compté</span><span><i className="legend-absence" />Absence déclarée</span><span><i className="legend-empty" />Jour sans pointage</span></div>
+          <div className="month-legend"><span><i className="legend-work" />Semaine validée · comptée</span><span><i className="legend-draft" />Brouillon · non compté</span><span><i className="legend-absence" />Absence ou jour férié</span><span><i className="legend-empty" />Jour sans pointage</span></div>
         </>)}
 
         {viewMode === 'week' && <div className="week-legend"><span><i className="legend-work" />Temps travaillé</span><span><i className="legend-break" />Pause non comptée</span><span><i className="legend-absence" />Absence enregistrée</span></div>}
@@ -513,15 +527,15 @@ export function WeeklyPlanner({ user, onSignOut }: { user: User; onSignOut: () =
           <section className="week-dialog" role="dialog" aria-modal="true" aria-labelledby="week-dialog-title">
             <div className="week-dialog-heading"><div><p className="weekly-kicker">Pointage du jour</p><h2 id="week-dialog-title">{dayName(selectedDate)} {dateLabel(selectedDate)}</h2></div><button type="button" className="week-close-button" onClick={closeEditor} aria-label="Fermer" disabled={absenceSaving}>×</button></div>
             <p className="week-dialog-subtitle">{editorMode === 'absence' ? 'Renseigne le motif et la durée de ton absence.' : 'Renseigne ta plage de travail et ton unique pause.'}</p>
+            {(weekHolidayByDate.get(selectedDate) ?? monthHolidayByDate.get(selectedDate)) && <p className="absence-work-note">{weekHolidayByDate.get(selectedDate) ?? monthHolidayByDate.get(selectedDate)} · heures travaillées à {weekTotals?.premiumRate ?? 200} % selon le cadrage.</p>}
             <form onSubmit={applyDay}>
               <label className="week-toggle-label" htmlFor="day-type">Type de journée</label>
               <select id="day-type" className="week-select" value={editorMode} onChange={(event) => {
                 const nextMode = event.target.value as EditorMode;
                 setEditorMode(nextMode);
                 if (nextMode === 'work' || nextMode === 'rest') updateDraft('type', nextMode);
-                if (nextMode === 'absence' && absenceDraft?.type === 'unworked_holiday') setAbsenceDraft(defaultAbsenceDraft(selectedDate));
               }}>
-                <option value="work">Travail</option><option value="absence">Absence</option><option value="holiday">Jour férié non travaillé</option><option value="rest">Repos</option>
+                <option value="work">Travail</option><option value="absence">Absence</option><option value="rest">Repos</option>
               </select>
               {editorMode === 'absence' && absenceDraft && <div className="absence-editor-fields">
                 <div className="absence-date-fields">
@@ -529,7 +543,7 @@ export function WeeklyPlanner({ user, onSignOut }: { user: User; onSignOut: () =
                   <label className="week-time-field"><span>Au</span><input type="date" required value={absenceDraft.endDate} onChange={(event) => setAbsenceDraft((current) => current ? { ...current, endDate: event.target.value } : current)} /></label>
                 </div>
                 <label className="week-time-field"><span>Motif de l’absence</span><select className="week-select" value={absenceDraft.type} onChange={(event) => setAbsenceDraft((current) => current ? { ...current, type: event.target.value as AbsenceType } : current)}>
-                  {Object.entries(absenceLabels).filter(([value]) => value !== 'unworked_holiday').map(([value, labelText]) => <option key={value} value={value}>{labelText}</option>)}
+                  {Object.entries(absenceLabels).map(([value, labelText]) => <option key={value} value={value}>{labelText}</option>)}
                 </select></label>
                 <label className="week-time-field"><span>Durée de l’absence</span><select className="week-select" value={absenceDraft.durationType} onChange={(event) => setAbsenceDraft((current) => current ? { ...current, durationType: event.target.value as AbsenceDraft['durationType'], halfDay: event.target.value === 'half_day' ? current.halfDay || 'morning' : current.halfDay } : current)}>
                   <option value="full_day">Journée complète</option><option value="half_day">Demi-journée</option><option value="hourly">Plage horaire</option>
@@ -558,11 +572,10 @@ export function WeeklyPlanner({ user, onSignOut }: { user: User; onSignOut: () =
                 <label className="week-time-field"><span>Fin de pause</span><input type="time" required value={dayDraft.breakEnd || ''} onChange={(event) => updateDraft('breakEnd', event.target.value)} /></label>
                 <label className="week-time-field"><span>Fin</span><input type="time" required value={dayDraft.end || ''} onChange={(event) => updateDraft('end', event.target.value)} /></label>
               </div>}
-              {editorMode === 'holiday' && <p className="absence-work-note">Le jour férié non travaillé est enregistré sans pointage.</p>}
               {editorMode === 'rest' && <p className="absence-work-note">Cette journée est enregistrée comme repos sans heures travaillées.</p>}
               {editorMode !== 'absence' && <div className="week-day-preview"><span>Durée travaillée</span><strong>{formatDuration(editorMode === 'work' && dayDraft.type === 'work' ? dayDuration(dayDraft) : 0)}</strong></div>}
               {error && <p className="week-notice week-notice-error" role="alert">{error}</p>}
-              <div className="week-dialog-actions"><button type="button" className="week-cancel-button" onClick={closeEditor} disabled={absenceSaving}>Annuler</button><button type="submit" className="week-save-button" disabled={absenceSaving}>{absenceSaving ? 'Enregistrement…' : editorMode === 'absence' ? 'Enregistrer l’absence' : editorMode === 'holiday' ? 'Enregistrer le jour férié' : 'Appliquer à la journée'}</button></div>
+              <div className="week-dialog-actions"><button type="button" className="week-cancel-button" onClick={closeEditor} disabled={absenceSaving}>Annuler</button><button type="submit" className="week-save-button" disabled={absenceSaving}>{absenceSaving ? 'Enregistrement…' : editorMode === 'absence' ? 'Enregistrer l’absence' : 'Appliquer à la journée'}</button></div>
             </form>
           </section>
         </div>

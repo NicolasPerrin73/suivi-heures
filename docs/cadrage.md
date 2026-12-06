@@ -37,11 +37,13 @@ Application web officieuse de suivi individuel des heures pointées, pour vérif
 - Calcul hebdomadaire à partir des 37 h 30 prévues au contrat.
 - Les CP créditent par défaut les heures prévues au planning dans le seuil hebdomadaire. Le crédit couvre les plages prévues dans la journée, la demi-journée ou les heures d’absence saisies, en excluant la pause et les plages sans travail prévu. RTT, arrêt maladie, jour férié non travaillé et autres absences sont désactivés par défaut. Les bascules individuelles figurent dans la maquette des réglages.
 - Saisie des absences déjà validée : types convenus précédemment, une ou plusieurs journées, demi-journée ou plage horaire, commentaire facultatif. Ne pas rouvrir cette décision.
-- Une absence en journée complète ou un jour férié non travaillé exclut le pointage travaillé à cette date. Une absence partielle peut coexister avec du travail réellement effectué. Le compteur distingue le travail pointé du crédit d’absence applicable.
+- Une absence déclarée en journée complète exclut le pointage travaillé à cette date. Une absence partielle peut coexister avec du travail réellement effectué. Le compteur distingue le travail pointé du crédit d’absence applicable.
+- Les jours fériés nationaux suivent le calendrier de France métropolitaine et s’affichent automatiquement. Ils sont laissés sans horaires dans le préremplissage. Si des heures sont pointées, le taux par défaut est de 200 % sur les minutes travaillées pendant le jour férié. Un jour férié tombant un dimanche est compté une seule fois à ce taux. Les heures d’un pointage qui traverse minuit suivent le taux de leur date réelle.
 - Les règles de seuil hebdomadaire et les règles liées aux absences devront pouvoir être ajustées individuellement.
 - Les taux de majoration par défaut comprennent 125 % et 150 % pour les heures supplémentaires, et 200 % pour les heures travaillées le dimanche ou un jour férié.
 - Les taux du dimanche et des jours fériés sont modifiables individuellement.
 - Les majorations ne se cumulent pas; une seule règle s’applique à une même heure.
+- Pour le seuil de 37 h 30, les heures déjà majorées créditent au plus l’horaire prévu à leur date. Le compteur ajoute ensuite toutes les heures à 200 % au dépassement restant à répartir entre 125 % et 150 %. Exemple : 8 h 01 travaillées un mercredi férié prévu à 7 h 30 et 8 h 30 travaillées le vendredi, avec 7 h 30 sur chacun des trois autres jours ouvrés, donnent 9 h 01 au total (8 h 01 à 200 % et 1 h à répartir).
 - Le seuil légal ou conventionnel exact entre les taux n’est pas encore établi : ne pas le présumer. Il devra être vérifié et les paramètres devront rester modifiables.
 - Aucun décompte annualisé n’est connu à ce stade. Le contrat comporte 2,5 jours de RTT par an.
 
@@ -76,7 +78,7 @@ Application web officieuse de suivi individuel des heures pointées, pour vérif
 ## Points restant à traiter avant la mise en production
 
 1. Confirmer, à partir du contrat ou d'un document RH, comment les 37 h 30 hebdomadaires et les 2,5 jours de RTT annuels sont organisés. Le seuil personnel de comparaison reste 37 h 30 selon la décision de l'utilisateur; ce réglage ne prétend pas établir le seuil légal.
-2. Pour la v0.3.0, appliquer aussi la migration `004_unworked_holiday.sql` qui ajoute le jour férié non travaillé. La comparaison de paie, les réglages individuels et la ventilation des majorations relèvent des étapes dédiées.
+2. Pour la v0.3.0, conserver la migration `004_unworked_holiday.sql` dans l’historique. Les anciennes déclarations manuelles de jour férié sont ignorées au profit du calendrier. La comparaison de paie, les réglages individuels et la ventilation des taux 125 % et 150 % relèvent des étapes dédiées.
 
 ## Vérification documentaire — heures supplémentaires et jours fériés
 

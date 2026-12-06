@@ -1,0 +1,78 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { holidayName } from './holidays.js';
+import { defaultWeekDays, summarizeWeek, timeToMinutes } from './week-calculation.js';
+
+const holidayWeek = '2026-11-09';
+const ordinaryWeek = '2026-11-16';
+
+function work(weekday, start, breakStart, breakEnd, end) {
+  const first = timeToMinutes(start);
+  const later = (value) => (timeToMinutes(value) - first + 1440) % 1440;
+  return { weekday, type: 'work', start, breakStart, breakEnd, end, minutes: later(end) - later(breakEnd) + later(breakStart) };
+}
+
+function withWork(weekStart, ...entries) {
+  const days = defaultWeekDays(weekStart);
+  for (const entry of entries) days[entry.weekday] = entry;
+  return days;
+}
+
+function totals(weekStart, days, absences = []) {
+  const result = summarizeWeek(weekStart, days, absences);
+  return [result.workedMinutes, result.creditedMinutes, result.premiumMinutes, result.overtimeMinutes, result.totalOvertimeAndPremium];
+}
+
+const november11 = work(2, '07:41', '12:41', '13:41', '16:42');
+const longerFriday = work(4, '08:00', '12:00', '12:45', '17:15');
+
+for (const [label, week, days, expected] of [
+  ['semaine sans pointage validé', ordinaryWeek, [], [0, 0, 0, 0, 0]],
+  ['horaire normal', ordinaryWeek, defaultWeekDays(ordinaryWeek), [2250, 0, 0, 0, 0]],
+  ['heure de plus le vendredi ordinaire', ordinaryWeek, withWork(ordinaryWeek, longerFriday), [2310, 0, 0, 60, 60]],
+  ['férié chômé sans crédit', holidayWeek, defaultWeekDays(holidayWeek), [1800, 0, 0, 0, 0]],
+  ['férié travaillé sans autre dépassement', holidayWeek, withWork(holidayWeek, november11), [2281, 0, 481, 0, 481]],
+  ['férié travaillé et heure de plus le vendredi', holidayWeek, withWork(holidayWeek, november11, longerFriday), [2341, 0, 481, 60, 541]],
+  ['férié travaillé moins que prévu', holidayWeek, withWork(holidayWeek, work(2, '08:00', '10:00', '10:30', '12:30'), longerFriday), [2100, 0, 240, 0, 240]],
+  ['samedi au taux hebdomadaire', ordinaryWeek, withWork(ordinaryWeek, work(5, '08:00', '10:00', '10:15', '11:15')), [2430, 0, 0, 180, 180]],
+  ['dimanche majoré et dépassement distinct', ordinaryWeek, withWork(ordinaryWeek, longerFriday, work(6, '08:00', '10:00', '10:15', '11:15')), [2490, 0, 180, 60, 240]],
+  ['dimanche férié compté une seule fois', '2026-10-26', withWork('2026-10-26', work(6, '08:00', '10:00', '10:15', '11:15')), [2430, 0, 180, 0, 180]],
+  ['nuit vers un férié, pause à cheval sur minuit', holidayWeek, [work(1, '22:00', '23:30', '00:30', '02:00')], [180, 0, 90, 0, 90]],
+  ['deux pointages touchent le même jour férié', holidayWeek, withWork(holidayWeek, work(1, '22:00', '23:30', '00:30', '02:00'), november11), [2011, 0, 571, 0, 571]],
+  ['le plafond du férié s’applique une fois par date', holidayWeek, withWork(holidayWeek, work(1, '22:00', '23:30', '00:30', '02:00'), november11, work(3, '08:00', '12:00', '12:45', '23:15')), [2431, 0, 571, 60, 631]],
+  ['nuit de dimanche vers lundi férié suivant', '2026-03-30', withWork('2026-03-30', work(6, '22:00', '23:30', '00:30', '02:00')), [2430, 0, 180, 0, 180]],
+]) {
+  test(label, () => assert.deepEqual(totals(week, days), expected));
+}
+
+test('CP complets : le crédit remplit le seuil sans ajouter de travail pointé', () => {
+  const days = defaultWeekDays(ordinaryWeek).filter((day) => day.weekday < 3);
+  const absences = ['2026-11-19', '2026-11-20'].map((date) => ({ date, type: 'paid_leave', durationType: 'full_day' }));
+  assert.deepEqual(totals(ordinaryWeek, days, absences), [1350, 900, 0, 0, 0]);
+});
+
+for (const [duration, extra, expected] of [
+  ['half_day', { halfDay: 'morning' }, 240],
+  ['half_day', { halfDay: 'afternoon' }, 210],
+  ['hourly', { startTime: '11:30', endTime: '13:00' }, 45],
+  ['hourly', { startTime: '12:00', endTime: '12:45' }, 0],
+]) {
+  test(`CP partiel ${duration} ${Object.values(extra).join('–')}`, () => {
+    const absence = { date: ordinaryWeek, type: 'paid_leave', durationType: duration, ...extra };
+    assert.equal(summarizeWeek(ordinaryWeek, [], [absence]).creditedMinutes, expected);
+  });
+}
+
+test('autres absences, CP fériés et CP le week-end : aucun crédit par défaut', () => {
+  const absences = ['rtt', 'sick_leave', 'work_accident', 'family_leave', 'training', 'other']
+    .map((type, index) => ({ type, date: `2026-11-${String(9 + index).padStart(2, '0')}`, durationType: 'full_day' }));
+  absences.push(...['2026-11-11', '2026-11-15'].map((date) => ({ date, type: 'paid_leave', durationType: 'full_day' })));
+  assert.equal(summarizeWeek(holidayWeek, [], absences).creditedMinutes, 0);
+});
+
+test('calendrier : jours fixes, fêtes mobiles, passage d’année', () => {
+  for (const date of ['2026-01-01', '2026-04-06', '2026-05-14', '2026-05-25', '2026-11-11', '2026-12-25', '2027-01-01', '2027-03-29']) {
+    assert.ok(holidayName(date), date);
+  }
+  assert.equal(holidayName('2026-11-12'), null);
+});

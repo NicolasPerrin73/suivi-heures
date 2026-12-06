@@ -17,6 +17,8 @@ Application personnelle de saisie et de comparaison des heures. La v0.3.0 ajoute
 4. Exécuter `npm.cmd run dev` dans le même terminal.
 5. Ouvrir `http://127.0.0.1:5173`.
 
+Depuis le terminal local, `npm.cmd test` vérifie les règles du compteur hebdomadaire sans connexion à MariaDB.
+
 La configuration SMTP reprend les paramètres vérifiés pour IONOS : `smtp.ionos.fr`, port `465`, chiffrement TLS implicite, authentification avec l’adresse complète de la boîte.
 
 ## Fonctions de cette version
@@ -35,6 +37,7 @@ La configuration SMTP reprend les paramètres vérifiés pour IONOS : `smtp.iono
 - une absence complète exclut le pointage travaillé du jour; une absence partielle peut coexister avec les heures réellement travaillées;
 - les CP créditent les heures prévues qui sont couvertes par l’absence (7 h 30 pour un jour complet du lundi au vendredi, 4 h le matin, 3 h 30 l’après-midi). La pause est exclue. Les autres motifs, dont le jour férié non travaillé, sont désactivés par défaut. Les bascules individuelles relèvent de l’étape des réglages;
 - suppression d’une absence depuis l’édition de sa journée.
+- détection des jours fériés nationaux de France métropolitaine. Le préremplissage laisse ces dates sans horaires et la semaine validée affiche les heures travaillées à 200 % les dimanches et jours fériés, comptées une seule fois.
 
 Les parcours d’inscription et de réinitialisation nécessitent un SMTP configuré. Les incidences des absences sur les règles de calcul et la ventilation des majorations restent des étapes ultérieures.
 
