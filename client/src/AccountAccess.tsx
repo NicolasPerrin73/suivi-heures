@@ -277,7 +277,7 @@ export function AccountAccess() {
           </div>
         </section>
       </div>
-      <footer className="page-foot">Version 0.2.0 · Saisie hebdomadaire</footer>
+      <footer className="page-foot">Version 0.3.0 · Pointages et absences</footer>
     </main>
   );
 }

@@ -1,7 +1,7 @@
 # Cadrage — Suivi des heures
 
-Version du document : 0.2.0, 6 décembre 2026
-État : la v0.1.3 est déployée en production. La saisie hebdomadaire v0.2.0 est réalisée et vérifiée dans le navigateur (ordinateur et mobile) sur `v0.2`; elle reste à relire, commiter, pousser et déployer par étapes.
+Version du document : 0.3.0, 6 décembre 2026
+État : la v0.1.3 est déployée en production. La saisie hebdomadaire v0.2.0 est présente sur `v0.2`. La réalisation locale v0.3.0 ajoute le calendrier mensuel intégré et la gestion des absences; elle reste à vérifier puis à commiter, pousser et déployer par étapes.
 
 ## Objectif
 
@@ -35,8 +35,9 @@ Application web officieuse de suivi individuel des heures pointées, pour vérif
 ### Heures supplémentaires, absences et jours fériés
 
 - Calcul hebdomadaire à partir des 37 h 30 prévues au contrat.
-- CP et RTT sont des absences, pas des heures travaillées; leurs règles de prise en compte dans les calculs doivent rester paramétrables.
+- Les CP créditent par défaut les heures prévues au planning dans le seuil hebdomadaire. Le crédit couvre les plages prévues dans la journée, la demi-journée ou les heures d’absence saisies, en excluant la pause et les plages sans travail prévu. RTT, arrêt maladie, jour férié non travaillé et autres absences sont désactivés par défaut. Les bascules individuelles figurent dans la maquette des réglages.
 - Saisie des absences déjà validée : types convenus précédemment, une ou plusieurs journées, demi-journée ou plage horaire, commentaire facultatif. Ne pas rouvrir cette décision.
+- Une absence en journée complète ou un jour férié non travaillé exclut le pointage travaillé à cette date. Une absence partielle peut coexister avec du travail réellement effectué. Le compteur distingue le travail pointé du crédit d’absence applicable.
 - Les règles de seuil hebdomadaire et les règles liées aux absences devront pouvoir être ajustées individuellement.
 - Les taux de majoration par défaut comprennent 125 % et 150 % pour les heures supplémentaires, et 200 % pour les heures travaillées le dimanche ou un jour férié.
 - Les taux du dimanche et des jours fériés sont modifiables individuellement.
@@ -61,13 +62,13 @@ Application web officieuse de suivi individuel des heures pointées, pour vérif
 
 ## Environnement technique préparé
 
-- Dépôt GitHub `NicolasPerrin73/suivi-heures`, clone local dans `D:\Documents\Dev\planning\suivi-heures`. La production suit `main`; le travail v0.2.0 est effectué sur `v0.2`.
+- Dépôt GitHub `NicolasPerrin73/suivi-heures`, clone local dans `D:\Documents\Dev\planning\suivi-heures`. La production suit `main`; le travail courant reste sur la branche `v0.2` jusqu’à validation explicite d’un changement de branche.
 - Les versions v0.1.0 à v0.1.3 sont poussées; la v0.1.3 est déployée en production.
 - Sous-domaine : `planning.minidev.fr`.
 - Le DNS et l’hébergement Plesk ont été configurés pendant la préparation; certificat Let's Encrypt obtenu pour le sous-domaine.
 - Plesk Git utilise la clé de déploiement en lecture seule; pull et déploiement manuels.
 - Node.js 26.13.1 est activé en production; la racine publique Plesk est `dist/public`.
-- Base MariaDB de production `admin_suivi_heures`, associée à `planning.minidev.fr`, et base locale distincte `suivi_heures_local` préparées. La migration `001_auth.sql` est appliquée en production et localement; `002_weekly_entries.sql` est requise pour la v0.2.0 et ne doit être appliquée en production qu’au déploiement de cette version. Les migrations sont suivies par `schema_migrations`.
+- Base MariaDB de production `admin_suivi_heures`, associée à `planning.minidev.fr`, et base locale distincte `suivi_heures_local` préparées. Les migrations `001_auth.sql` et `002_weekly_entries.sql` sont appliquées pour les versions précédentes. La migration `003_absences.sql` crée le stockage privé des absences et devra être appliquée en production au déploiement de la v0.3.0. Les migrations sont suivies par `schema_migrations`.
 - Boîte IONOS `no-reply@planning.minidev.fr` créée et utilisable.
 - Paramètres IONOS consultés : SMTP `smtp.ionos.fr`, port `465`, TLS/SSL activé, authentification requise; nom d’utilisateur : adresse complète de la boîte.
 - Le mot de passe de la boîte reste uniquement chez l’utilisateur et dans le secret SMTP de Plesk; il n’est jamais enregistré dans le dépôt, le chat ou un fichier SQL.
@@ -75,7 +76,7 @@ Application web officieuse de suivi individuel des heures pointées, pour vérif
 ## Points restant à traiter avant la mise en production
 
 1. Confirmer, à partir du contrat ou d'un document RH, comment les 37 h 30 hebdomadaires et les 2,5 jours de RTT annuels sont organisés. Le seuil personnel de comparaison reste 37 h 30 selon la décision de l'utilisateur; ce réglage ne prétend pas établir le seuil légal.
-2. Les absences détaillées, la vue mensuelle, la ventilation des majorations, la comparaison de paie et les réglages restent à réaliser dans des étapes séparées.
+2. Pour la v0.3.0, appliquer aussi la migration `004_unworked_holiday.sql` qui ajoute le jour férié non travaillé. La comparaison de paie, les réglages individuels et la ventilation des majorations relèvent des étapes dédiées.
 
 ## Vérification documentaire — heures supplémentaires et jours fériés
 

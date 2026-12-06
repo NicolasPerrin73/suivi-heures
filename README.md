@@ -1,6 +1,6 @@
-# Suivi heures — v0.2.0
+# Suivi heures — v0.3.0
 
-Application personnelle de saisie et de comparaison des heures. Cette première livraison met en place le socle technique et l’accès aux comptes.
+Application personnelle de saisie et de comparaison des heures. La v0.3.0 ajoute les absences et le calendrier mensuel intégré au planning.
 
 ## Architecture
 
@@ -28,8 +28,15 @@ La configuration SMTP reprend les paramètres vérifiés pour IONOS : `smtp.iono
 - demande de réinitialisation et mise à jour par lien à usage unique, valable une heure;
 - fermeture de session et révocation des sessions au changement du mot de passe;
 - limitation simple des tentatives d’inscription, de connexion et de réinitialisation.
+- saisie et validation explicite d’une semaine de pointage, avec préremplissage en brouillon;
+- calendrier mensuel intégré avec numéros de semaine et accès à l’édition de chaque journée;
+- enregistrement personnel des absences : CP, RTT, arrêt maladie, accident du travail, congé familial, formation et autre absence;
+- absence sur une ou plusieurs dates, en journée complète, demi-journée ou plage horaire, avec commentaire facultatif;
+- une absence complète exclut le pointage travaillé du jour; une absence partielle peut coexister avec les heures réellement travaillées;
+- les CP créditent les heures prévues qui sont couvertes par l’absence (7 h 30 pour un jour complet du lundi au vendredi, 4 h le matin, 3 h 30 l’après-midi). La pause est exclue. Les autres motifs, dont le jour férié non travaillé, sont désactivés par défaut. Les bascules individuelles relèvent de l’étape des réglages;
+- suppression d’une absence depuis l’édition de sa journée.
 
-Les parcours d’inscription et de réinitialisation nécessitent un SMTP configuré. La saisie hebdomadaire est disponible après connexion; les absences détaillées, la vue mensuelle et la ventilation des majorations arriveront dans des étapes ultérieures.
+Les parcours d’inscription et de réinitialisation nécessitent un SMTP configuré. Les incidences des absences sur les règles de calcul et la ventilation des majorations restent des étapes ultérieures.
 
 La saisie hebdomadaire propose sept jours, préremplit du lundi au vendredi avec 08 h 00–12 h 00 et 12 h 45–16 h 15, et laisse le week-end disponible. Les horaires ne sont comptabilisés qu’après validation et enregistrement. Les durées sont recalculées côté serveur, y compris si la fin de journée est après minuit.
 
@@ -46,6 +53,9 @@ La saisie hebdomadaire propose sept jours, préremplit du lundi au vendredi avec
 | GET | `/api/auth/me` | Lire le profil de la session courante |
 | GET | `/api/weeks?weekStart=YYYY-MM-DD` | Lire sa semaine ou le préremplissage non comptabilisé |
 | PUT | `/api/weeks/:weekStart` | Valider et enregistrer les sept jours du profil connecté |
+| GET | `/api/absences?from=YYYY-MM-DD&to=YYYY-MM-DD` | Lire ses absences sur une période |
+| POST | `/api/absences` | Enregistrer une absence sur une ou plusieurs dates |
+| DELETE | `/api/absences/:date` | Supprimer son absence à une date |
 | POST | `/api/auth/logout` | Fermer la session courante |
 | POST | `/api/auth/password/forgot` | Demander un lien de réinitialisation |
 | POST | `/api/auth/password/reset` | Remplacer le mot de passe avec un jeton valide |
@@ -63,4 +73,4 @@ La saisie hebdomadaire propose sept jours, préremplit du lundi au vendredi avec
 
 ## Version
 
-`0.2.0` — saisie hebdomadaire, enregistrement par profil et comptabilisation après validation.
+`0.3.0` — calendrier mensuel intégré et saisie des absences par profil.
