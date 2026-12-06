@@ -1,7 +1,7 @@
 # Cadrage — Suivi des heures
 
-Version du document : brouillon de consolidation, 6 décembre 2026  
-État : préparation uniquement — aucun code applicatif commencé.
+Version du document : 0.1.0, 6 décembre 2026
+État : l’étape v0.1.0 « socle et accès aux comptes » est implémentée localement sur la branche `v0.1`; la configuration de la base, des secrets et le déploiement restent à faire.
 
 ## Objectif
 
@@ -62,22 +62,22 @@ Application web officieuse de suivi individuel des heures pointées, pour vérif
 ## Environnement technique préparé
 
 - Dépôt GitHub `NicolasPerrin73/suivi-heures`, clone local dans `D:\Documents\Dev\planning\suivi-heures`, branche `main` synchronisée avec `origin/main`.
-- Le dépôt ne contient actuellement que le commit initial et `.gitignore`; aucun code applicatif n’a commencé.
+- Le dépôt partait du commit initial et de `.gitignore`; le socle v0.1.0 est présent sur la branche `v0.1`, sans commit.
 - Sous-domaine : `planning.minidev.fr`.
 - Le DNS et l’hébergement Plesk ont été configurés pendant la préparation; certificat Let's Encrypt obtenu pour le sous-domaine.
 - Plesk Git utilise la clé de déploiement en lecture seule; pull et déploiement manuels.
 - Node.js 26.13.1 retenu. Node reste désactivé tant que le point de démarrage et les fichiers de dépendances n’existent pas.
-- Base MariaDB de production `admin_suivi_heures`, associée à `planning.minidev.fr`, et base locale distincte `suivi_heures_local` préparées. Aucun schéma de tables n’a été créé.
+- Base MariaDB de production `admin_suivi_heures`, associée à `planning.minidev.fr`, et base locale distincte `suivi_heures_local` préparées. La migration `001_auth.sql` est prête mais n’a été exécutée dans aucune des bases.
 - Boîte IONOS `no-reply@planning.minidev.fr` créée et utilisable.
 - Paramètres IONOS consultés : SMTP `smtp.ionos.fr`, port `465`, TLS/SSL activé, authentification requise; nom d’utilisateur : adresse complète de la boîte.
 - Le mot de passe de la boîte reste uniquement chez l’utilisateur. Lors de l’implémentation, il devra être ajouté comme secret de l’application côté hébergement, jamais dans le dépôt, le chat ou un fichier SQL.
 
-## Points à confirmer ou vérifier avant le code
+## Points restant à traiter avant la mise en production
 
 1. Confirmer, à partir du contrat ou d'un document RH, comment les 37 h 30 hebdomadaires et les 2,5 jours de RTT annuels sont organisés. Le seuil personnel de comparaison reste 37 h 30 selon la décision de l'utilisateur; ce réglage ne prétend pas établir le seuil légal.
 2. À l’implémentation, configurer les paramètres SMTP ci-dessus dans l’environnement secret de Plesk et vérifier l’envoi sans exposer le mot de passe.
 3. Confirmer l’architecture d’exécution et la configuration Plesk au moment où les fichiers applicatifs seront prêts.
-4. Achever le plan des étapes de réalisation, avec objectif, périmètre, approche, vérification, version et titre de commit proposé; demander validation explicite avant chaque étape de code.
+4. Les fonctions de pointage, d’absences, de calcul des majorations, de comparaison de paie et les réglages restent à planifier et à valider séparément avant leur implémentation.
 
 ## Vérification documentaire — heures supplémentaires et jours fériés
 
@@ -93,4 +93,4 @@ La préférence déjà validée pour l'application reste de ne pas cumuler les m
 
 ## Règle de conduite
 
-Ce document formalise la préparation. Il n’autorise pas à démarrer le code applicatif. Aucune étape de réalisation ne commence sans validation explicite de l’utilisateur.
+Chaque étape de réalisation nécessite une validation explicite distincte de l’utilisateur. La validation de v0.1.0 n’autorise pas les étapes fonctionnelles suivantes.
