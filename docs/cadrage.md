@@ -1,7 +1,7 @@
 # Cadrage — Suivi des heures
 
-Version du document : 0.1.1, 6 décembre 2026
-État : l’étape v0.1.1 ajoute le lanceur de migrations MariaDB sur la branche `v0.1`. La compilation et l’application locale de la migration sont réussies; la migration de production et le déploiement restent à faire.
+Version du document : 0.1.2, 6 décembre 2026
+État : la v0.1.1 est déployée en production. La v0.1.2 améliore l’inscription et la confirmation de compte; les modifications sont en cours de vérification sur la branche `v0.1` et ne sont pas encore commitées ni déployées.
 
 ## Objectif
 
@@ -61,23 +61,21 @@ Application web officieuse de suivi individuel des heures pointées, pour vérif
 
 ## Environnement technique préparé
 
-- Dépôt GitHub `NicolasPerrin73/suivi-heures`, clone local dans `D:\Documents\Dev\planning\suivi-heures`, branche `main` synchronisée avec `origin/main`.
-- Le socle v0.1.0 est commité et poussé sur la branche `v0.1`. La correction v0.1.1 est prête localement sur cette même branche, sans commit.
+- Dépôt GitHub `NicolasPerrin73/suivi-heures`, clone local dans `D:\Documents\Dev\planning\suivi-heures`. La production suit `main`; le travail de correction v0.1.2 est effectué sur `v0.1`.
+- Le socle v0.1.0 et la correction v0.1.1 sont poussés. La v0.1.1 est déployée en production.
 - Sous-domaine : `planning.minidev.fr`.
 - Le DNS et l’hébergement Plesk ont été configurés pendant la préparation; certificat Let's Encrypt obtenu pour le sous-domaine.
 - Plesk Git utilise la clé de déploiement en lecture seule; pull et déploiement manuels.
-- Node.js 26.13.1 retenu. Node reste désactivé tant que le point de démarrage et les fichiers de dépendances n’existent pas.
-- Base MariaDB de production `admin_suivi_heures`, associée à `planning.minidev.fr`, et base locale distincte `suivi_heures_local` préparées. Le parcours d’inscription local a été confirmé par captures; la migration locale est suivie par `schema_migrations`. Les variables de production ont été saisies dans Plesk; la migration de production n’a pas été exécutée.
+- Node.js 26.13.1 est activé en production; la racine publique Plesk est `dist/public`.
+- Base MariaDB de production `admin_suivi_heures`, associée à `planning.minidev.fr`, et base locale distincte `suivi_heures_local` préparées. La migration `001_auth.sql` est appliquée en production et localement; les migrations sont suivies par `schema_migrations`.
 - Boîte IONOS `no-reply@planning.minidev.fr` créée et utilisable.
 - Paramètres IONOS consultés : SMTP `smtp.ionos.fr`, port `465`, TLS/SSL activé, authentification requise; nom d’utilisateur : adresse complète de la boîte.
-- Le mot de passe de la boîte reste uniquement chez l’utilisateur. Lors de l’implémentation, il devra être ajouté comme secret de l’application côté hébergement, jamais dans le dépôt, le chat ou un fichier SQL.
+- Le mot de passe de la boîte reste uniquement chez l’utilisateur et dans le secret SMTP de Plesk; il n’est jamais enregistré dans le dépôt, le chat ou un fichier SQL.
 
 ## Points restant à traiter avant la mise en production
 
 1. Confirmer, à partir du contrat ou d'un document RH, comment les 37 h 30 hebdomadaires et les 2,5 jours de RTT annuels sont organisés. Le seuil personnel de comparaison reste 37 h 30 selon la décision de l'utilisateur; ce réglage ne prétend pas établir le seuil légal.
-2. À l’implémentation, configurer les paramètres SMTP ci-dessus dans l’environnement secret de Plesk et vérifier l’envoi sans exposer le mot de passe.
-3. Confirmer l’architecture d’exécution et la configuration Plesk au moment où les fichiers applicatifs seront prêts.
-4. Les fonctions de pointage, d’absences, de calcul des majorations, de comparaison de paie et les réglages restent à planifier et à valider séparément avant leur implémentation.
+2. Les fonctions de pointage, d’absences, de calcul des majorations, de comparaison de paie et les réglages restent à planifier et à valider séparément avant leur implémentation.
 
 ## Vérification documentaire — heures supplémentaires et jours fériés
 
@@ -93,4 +91,4 @@ La préférence déjà validée pour l'application reste de ne pas cumuler les m
 
 ## Règle de conduite
 
-Chaque étape de réalisation nécessite une validation explicite distincte de l’utilisateur. La validation de v0.1.1 n’autorise pas les étapes fonctionnelles suivantes.
+Chaque étape de réalisation nécessite une validation explicite distincte de l’utilisateur. La validation de v0.1.2 n’autorise pas les étapes fonctionnelles suivantes.

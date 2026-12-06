@@ -1,4 +1,4 @@
-# Suivi heures — v0.1.1
+# Suivi heures — v0.1.2
 
 Application personnelle de saisie et de comparaison des heures. Cette première livraison met en place le socle technique et l’accès aux comptes.
 
@@ -22,7 +22,8 @@ La configuration SMTP reprend les paramètres vérifiés pour IONOS : `smtp.iono
 ## Fonctions de cette version
 
 - inscription avec prénom, nom, adresse e-mail et mot de passe d’au moins 12 caractères;
-- confirmation d’adresse e-mail par lien à usage unique, valable 24 heures;
+- confirmation d’adresse e-mail après un clic explicite dans l’application, lien valable 24 heures et ouverture automatique de la session;
+- renvoi du mail de confirmation si le lien a expiré ou a déjà été utilisé;
 - connexion uniquement après confirmation, session serveur en cookie `HttpOnly`, `SameSite=Lax`;
 - demande de réinitialisation et mise à jour par lien à usage unique, valable une heure;
 - fermeture de session et révocation des sessions au changement du mot de passe;
@@ -36,7 +37,9 @@ Les parcours d’inscription et de réinitialisation nécessitent un SMTP config
 | --- | --- | --- |
 | GET | `/api/health` | Vérifier API et connexion MariaDB |
 | POST | `/api/auth/register` | Créer un compte et envoyer sa confirmation |
-| GET | `/api/auth/verify?token=…` | Confirmer l’adresse e-mail |
+| GET | `/api/auth/verify?token=…` | Ouvrir l’écran de confirmation sans consommer le jeton |
+| POST | `/api/auth/verify` | Confirmer l’adresse et ouvrir une session |
+| POST | `/api/auth/verification/resend` | Renvoyer le mail de confirmation |
 | POST | `/api/auth/login` | Ouvrir une session |
 | GET | `/api/auth/me` | Lire le profil de la session courante |
 | POST | `/api/auth/logout` | Fermer la session courante |
@@ -50,10 +53,10 @@ Les parcours d’inscription et de réinitialisation nécessitent un SMTP config
 - Construire les ressources front-end avec `npm run build`; les fichiers web seront dans `dist/public`.
 - Les variables de l’application web sont enregistrées dans **Plesk → Node.js → Environnement**, avec la base `admin_suivi_heures`. Les secrets ne sont pas dans Git.
 - Pour les commandes serveur, utiliser le terminal intégré de VS Code connecté au serveur par SSH. Plesk Git étant en mode manuel, effectuer son pull et son déploiement séparément avant les commandes SSH.
-- Dans le terminal distant, confirmer l’hôte SSH et le dossier de l’application avant les commandes. Exécuter `npm ci --include=dev`, puis `npm run build`, puis `npm run db:migrate`, en vérifiant le succès de chaque commande. Le lanceur affiche l’hôte et le nom de la base ciblée. Ne poursuivre que si la cible est `localhost:3306/admin_suivi_heures`.
+- Dans le terminal distant, confirmer l’hôte SSH et le dossier de l’application avant les commandes. Exécuter `npm ci --include=dev`, puis `npm run build`, en vérifiant le succès de chaque commande. Exécuter `npm run db:migrate` uniquement si la version apporte un nouveau fichier SQL; le lanceur affiche l’hôte et le nom de la base ciblée. Ne poursuivre que si la cible est `localhost:3306/admin_suivi_heures`.
 - Les variables de Plesk ne sont pas nécessairement présentes dans une session SSH. Avant `db:migrate`, vérifier qu’elles sont disponibles sans afficher leurs valeurs secrètes; si elles ne le sont pas, fournir au terminal les variables DB de production de manière temporaire et protégée, puis effacer le secret de la session.
-- Après migration réussie, redémarrer l’application Node dans Plesk et contrôler la page ainsi que `/api/health`. Cette v0.1.1 n’a pas encore été déployée et la migration n’a pas été exécutée sur la production.
+- Pour une mise à jour sans changement de schéma, effectuer le pull et le déploiement Git dans Plesk, lancer `npm ci --include=dev` puis `npm run build` en SSH, redémarrer l’application Node dans Plesk et contrôler la page ainsi que `/api/health`. La migration de la base n’est nécessaire que si la version apporte un nouveau fichier SQL.
 
 ## Version
 
-`0.1.1` — socle de l’application, accès aux comptes et lanceur de migrations MariaDB.
+`0.1.2` — parcours d’inscription, confirmation d’adresse et navigation de compte fluidifiés.
