@@ -277,7 +277,7 @@ export function AccountAccess() {
           </div>
         </section>
       </div>
-      <footer className="page-foot">Version 0.3.0 · Pointages et absences</footer>
+      <footer className="page-foot">Version 0.4.0 · Réglages personnels</footer>
     </main>
   );
 }

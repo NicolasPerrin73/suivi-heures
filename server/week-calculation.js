@@ -1,14 +1,16 @@
-import { holidayName, holidayRate } from './holidays.js';
+import { holidayName } from './holidays.js';
+import { defaultSettings } from './calculation-settings.js';
 
 export function dateOffset(value, amount) {
   const [year, month, day] = value.split('-').map(Number);
   const date = new Date(Date.UTC(year, month - 1, day + amount));
   return date.toISOString().slice(0, 10);
 }
-function creditedPaidLeaveMinutes(absences) {
+function creditedAbsenceMinutes(absences, credits) {
   const schedule = defaultWeekDays();
   return absences.reduce((total, absence) => {
-    if (absence.type !== 'paid_leave' || holidayName(absence.date)) return total;
+    const key = Object.hasOwn(credits, absence.type) ? absence.type : 'other';
+    if (!credits[key] || holidayName(absence.date)) return total;
     const weekday = (new Date(`${absence.date}T00:00:00Z`).getUTCDay() + 6) % 7;
     const planned = schedule[weekday];
     if (planned.type === 'rest') return total;
@@ -64,20 +66,33 @@ function workedMinutesByDate(weekStart, days) {
   return result;
 }
 
-export function summarizeWeek(weekStart, days, absences) {
+export function summarizeWeek(weekStart, days, absences, settings = defaultSettings) {
+  const workedByDate = workedMinutesByDate(weekStart, days);
   const workedMinutes = days.reduce((sum, day) => sum + day.minutes, 0);
-  const creditedMinutes = creditedPaidLeaveMinutes(absences);
-  const totalMinutes = workedMinutes + creditedMinutes;
   const schedule = defaultWeekDays();
+  const holidayCredits = settings.credits.unworked_holiday && days.length
+    ? weekHolidays(weekStart).reduce((sum, { date }) => {
+      const weekday = (new Date(`${date}T00:00:00Z`).getUTCDay() + 6) % 7;
+      return sum + ((workedByDate.get(date) ?? 0) === 0 ? schedule[weekday].minutes : 0);
+    }, 0)
+    : 0;
+  const creditedMinutes = creditedAbsenceMinutes(absences, settings.credits) + holidayCredits;
+  const totalMinutes = workedMinutes + creditedMinutes;
   const weeklyThreshold = schedule.reduce((sum, day) => sum + day.minutes, 0);
   const weekEnd = dateOffset(weekStart, 6);
   let premiumMinutes = 0;
   let premiumMinutesWithinSchedule = 0;
+  const minutesByRate = new Map();
+  const addRate = (rate, minutes) => {
+    if (minutes > 0) minutesByRate.set(rate, (minutesByRate.get(rate) ?? 0) + minutes);
+  };
 
-  for (const [date, minutes] of workedMinutesByDate(weekStart, days)) {
+  for (const [date, minutes] of workedByDate) {
     const weekday = (new Date(`${date}T00:00:00Z`).getUTCDay() + 6) % 7;
-    if (weekday !== 6 && !holidayName(date)) continue;
+    const rate = Math.max(weekday === 6 ? settings.sundayRate : 100, holidayName(date) ? settings.holidayRate : 100);
+    if (rate === 100) continue;
     premiumMinutes += minutes;
+    addRate(rate, minutes);
     // Les heures majorées remplissent au plus l'horaire prévu à cette date.
     // Le surplus garde son taux et ne masque pas un dépassement sur un autre jour.
     if (date <= weekEnd) premiumMinutesWithinSchedule += Math.min(minutes, schedule[weekday].minutes);
@@ -85,13 +100,22 @@ export function summarizeWeek(weekStart, days, absences) {
 
   const minutesForThreshold = totalMinutes - premiumMinutes + premiumMinutesWithinSchedule;
   const overtimeMinutes = Math.max(0, minutesForThreshold - weeklyThreshold);
+  const unallocatedMinutes = settings.firstTierMinutes === null ? overtimeMinutes : 0;
+  if (settings.firstTierMinutes !== null) {
+    const firstTier = Math.min(overtimeMinutes, settings.firstTierMinutes);
+    addRate(125, firstTier);
+    addRate(150, overtimeMinutes - firstTier);
+  }
   return {
     workedMinutes,
     creditedMinutes,
     totalMinutes,
     overtimeMinutes,
     premiumMinutes,
-    premiumRate: holidayRate,
+    holidayRate: settings.holidayRate,
+    sundayRate: settings.sundayRate,
+    unallocatedMinutes,
+    rateBreakdown: [...minutesByRate].map(([rate, minutes]) => ({ rate, minutes })).sort((a, b) => a.rate - b.rate),
     totalOvertimeAndPremium: overtimeMinutes + premiumMinutes,
   };
 }

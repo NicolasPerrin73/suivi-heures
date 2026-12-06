@@ -8,6 +8,7 @@ import helmet from 'helmet';
 import mariadb from 'mariadb';
 import nodemailer from 'nodemailer';
 import { dateOffset, defaultWeekDays, summarizeWeek, timeToMinutes, weekHolidays } from './week-calculation.js';
+import { defaultSettings, validateCalculationSettings } from './calculation-settings.js';
 
 const scrypt = promisify(crypto.scrypt);
 const app = express();
@@ -100,6 +101,20 @@ function parseDateValue(value) {
   const [year, month, day] = value.split('-').map(Number);
   const date = new Date(Date.UTC(year, month - 1, day));
   return date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day ? value : null;
+}
+function nextSettingsMonday() {
+  const today = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Paris', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+  const weekday = (new Date(`${today}T00:00:00Z`).getUTCDay() + 6) % 7;
+  return dateOffset(today, 7 - weekday);
+}
+
+async function calculationSettingsAt(database, userId, date) {
+  const [row] = await database.query(
+    'SELECT settings FROM user_calculation_settings WHERE user_id = ? AND effective_from <= ? ORDER BY effective_from DESC LIMIT 1',
+    [userId, date],
+  );
+  if (!row) return defaultSettings;
+  return typeof row.settings === 'string' ? JSON.parse(row.settings) : row.settings;
 }
 const absenceTypes = new Set(['paid_leave', 'rtt', 'sick_leave', 'work_accident', 'family_leave', 'training', 'other']);
 function validateAbsence(value) {
@@ -257,7 +272,7 @@ async function authenticatedUser(req, res, next) {
 app.get('/api/health', async (_req, res, next) => {
   try {
     await pool.query('SELECT 1');
-    res.json({ status: 'ok', version: '0.3.0' });
+    res.json({ status: 'ok', version: '0.4.0' });
   } catch (error) { next(error); }
 });
 
@@ -450,10 +465,37 @@ app.delete('/api/absences/:date', authenticatedUser, async (req, res, next) => {
   } catch (error) { next(error); }
 });
 
+app.get('/api/settings', authenticatedUser, async (req, res, next) => {
+  const effectiveFrom = req.query.from === undefined ? nextSettingsMonday() : parseWeekStart(req.query.from);
+  if (!effectiveFrom) return res.status(400).json({ error: 'Choisis un lundi comme date d’effet.' });
+  try {
+    const settings = await calculationSettingsAt(pool, req.user.id, effectiveFrom);
+    return res.json({ effectiveFrom, earliestDate: nextSettingsMonday(), settings });
+  } catch (error) { next(error); }
+});
+
+app.put('/api/settings', authenticatedUser, async (req, res, next) => {
+  const effectiveFrom = parseWeekStart(req.body?.effectiveFrom);
+  if (!effectiveFrom || effectiveFrom < nextSettingsMonday()) {
+    return res.status(400).json({ error: 'Choisis une date d’effet à partir du lundi de la semaine prochaine.' });
+  }
+  let settings;
+  try { settings = validateCalculationSettings(req.body?.settings); }
+  catch (error) { return res.status(400).json({ error: error.message }); }
+  try {
+    await pool.query(
+      'INSERT INTO user_calculation_settings (user_id, effective_from, settings) VALUES (?, ?, ?) ON DUPLICATE KEY UPDATE settings = VALUES(settings)',
+      [req.user.id, effectiveFrom, JSON.stringify(settings)],
+    );
+    return res.json({ effectiveFrom, earliestDate: nextSettingsMonday(), settings });
+  } catch (error) { next(error); }
+});
+
 app.get('/api/weeks', authenticatedUser, async (req, res, next) => {
   const weekStart = parseWeekStart(req.query.weekStart);
   if (!weekStart) return res.status(400).json({ error: 'La date de début doit correspondre à un lundi.' });
   try {
+    const settings = await calculationSettingsAt(pool, req.user.id, weekStart);
     const absenceRows = await pool.query(
       'SELECT absence_date, absence_type, duration_type, half_day, start_time, end_time, comment FROM user_absences WHERE user_id = ? AND absence_type <> \'unworked_holiday\' AND absence_date BETWEEN ? AND DATE_ADD(?, INTERVAL 6 DAY) ORDER BY absence_date',
       [req.user.id, weekStart, weekStart],
@@ -468,7 +510,7 @@ app.get('/api/weeks', authenticatedUser, async (req, res, next) => {
       [req.user.id, weekStart],
     );
     if (!entries.length) {
-      return res.json({ weekStart, validated: false, validatedAt: null, ...summarizeWeek(weekStart, [], []), days: applyFullDayAbsences(defaultWeekDays(weekStart)), absences, holidays: weekHolidays(weekStart) });
+      return res.json({ weekStart, validated: false, validatedAt: null, ...summarizeWeek(weekStart, [], [], settings), days: applyFullDayAbsences(defaultWeekDays(weekStart)), absences, holidays: weekHolidays(weekStart) });
     }
     const entry = entries[0];
     const rows = await pool.query(
@@ -482,7 +524,7 @@ app.get('/api/weeks', authenticatedUser, async (req, res, next) => {
       weekStart,
       validated: !hasBlockedWork,
       validatedAt: entry.validated_at,
-      ...summarizeWeek(weekStart, hasBlockedWork ? [] : days, hasBlockedWork ? [] : absences),
+      ...summarizeWeek(weekStart, hasBlockedWork ? [] : days, hasBlockedWork ? [] : absences, settings),
       days,
       absences,
       holidays: weekHolidays(weekStart),
@@ -510,7 +552,8 @@ app.put('/api/weeks/:weekStart', authenticatedUser, limitRequests('week-save', 3
       await connection.rollback();
       return res.status(409).json({ error: 'Cette journée est enregistrée en absence complète. Retire l’absence ou choisis une durée partielle avant d’ajouter des heures.' });
     }
-    const summary = summarizeWeek(weekStart, days, saveAbsences);
+    const settings = await calculationSettingsAt(connection, req.user.id, weekStart);
+    const summary = summarizeWeek(weekStart, days, saveAbsences, settings);
     await connection.query(
       `INSERT INTO weekly_entries (user_id, week_start, total_minutes, validated_at)
        VALUES (?, ?, ?, UTC_TIMESTAMP())

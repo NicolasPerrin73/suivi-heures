@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { holidayName } from './holidays.js';
+import { defaultSettings, validateCalculationSettings } from './calculation-settings.js';
 import { defaultWeekDays, summarizeWeek, timeToMinutes } from './week-calculation.js';
 
 const holidayWeek = '2026-11-09';
@@ -75,4 +76,40 @@ test('calendrier : jours fixes, fêtes mobiles, passage d’année', () => {
     assert.ok(holidayName(date), date);
   }
   assert.equal(holidayName('2026-11-12'), null);
+});
+
+test('réglages : seuil à 125 %, solde à 150 % et taux férié', () => {
+  const settings = { ...defaultSettings, firstTierMinutes: 45, holidayRate: 180 };
+  const days = withWork(holidayWeek, november11, longerFriday);
+  const result = summarizeWeek(holidayWeek, days, [], settings);
+  assert.deepEqual(result.rateBreakdown, [
+    { rate: 125, minutes: 45 }, { rate: 150, minutes: 15 }, { rate: 180, minutes: 481 },
+  ]);
+  assert.equal(result.totalOvertimeAndPremium, 541);
+  assert.equal(result.unallocatedMinutes, 0);
+});
+
+test('un dimanche férié garde le plus élevé des deux taux personnels', () => {
+  const week = '2026-10-26';
+  const days = withWork(week, work(6, '08:00', '10:00', '10:15', '11:15'));
+  const result = summarizeWeek(week, days, [], { ...defaultSettings, sundayRate: 175, holidayRate: 160 });
+  assert.deepEqual(result.rateBreakdown, [{ rate: 175, minutes: 180 }]);
+});
+
+test('les bascules créditent uniquement les motifs choisis et le férié chômé', () => {
+  const settings = { ...defaultSettings, credits: { ...defaultSettings.credits, paid_leave: false, rtt: true, unworked_holiday: true, other: true } };
+  const absences = [
+    { date: '2026-11-09', type: 'paid_leave', durationType: 'full_day' },
+    { date: '2026-11-10', type: 'rtt', durationType: 'full_day' },
+    { date: '2026-11-12', type: 'training', durationType: 'half_day', halfDay: 'afternoon' },
+  ];
+  assert.equal(summarizeWeek(holidayWeek, defaultWeekDays(holidayWeek), absences, settings).creditedMinutes, 1110);
+  assert.equal(summarizeWeek(holidayWeek, withWork(holidayWeek, november11), absences, settings).creditedMinutes, 660);
+});
+
+test('validation des réglages et rejet des valeurs manquantes ou invalides', () => {
+  assert.deepEqual(validateCalculationSettings(defaultSettings), defaultSettings);
+  assert.throws(() => validateCalculationSettings({ ...defaultSettings, firstTierMinutes: -1 }));
+  assert.throws(() => validateCalculationSettings({ ...defaultSettings, holidayRate: 99 }));
+  assert.throws(() => validateCalculationSettings({ ...defaultSettings, credits: { paid_leave: true } }));
 });

@@ -1,7 +1,7 @@
 # Cadrage — Suivi des heures
 
-Version du document : 0.3.0, 6 décembre 2026
-État : la v0.1.3 est déployée en production. La saisie hebdomadaire v0.2.0 est présente sur `v0.2`. La réalisation locale v0.3.0 ajoute le calendrier mensuel intégré et la gestion des absences; elle reste à vérifier puis à commiter, pousser et déployer par étapes.
+Version du document : 0.4.0, 6 décembre 2026
+État : la v0.4.0 ajoute en local les réglages individuels et les couleurs par motif. La mise en production suit la procédure par étapes.
 
 ## Objectif
 
@@ -41,7 +41,8 @@ Application web officieuse de suivi individuel des heures pointées, pour vérif
 - Les jours fériés nationaux suivent le calendrier de France métropolitaine et s’affichent automatiquement. Ils sont laissés sans horaires dans le préremplissage. Si des heures sont pointées, le taux par défaut est de 200 % sur les minutes travaillées pendant le jour férié. Un jour férié tombant un dimanche est compté une seule fois à ce taux. Les heures d’un pointage qui traverse minuit suivent le taux de leur date réelle.
 - Les règles de seuil hebdomadaire et les règles liées aux absences devront pouvoir être ajustées individuellement.
 - Les taux de majoration par défaut comprennent 125 % et 150 % pour les heures supplémentaires, et 200 % pour les heures travaillées le dimanche ou un jour férié.
-- Les taux du dimanche et des jours fériés sont modifiables individuellement.
+- Les taux du dimanche et des jours fériés sont modifiables individuellement. Quand les deux s’appliquent à la même date, le plus élevé est retenu une seule fois.
+- Les réglages s’appliquent par semaine entière à partir du lundi choisi, au plus tôt le lundi suivant. Chaque semaine utilise la dernière configuration applicable à sa date de début. Les semaines précédentes gardent leurs propres règles.
 - Les majorations ne se cumulent pas; une seule règle s’applique à une même heure.
 - Pour le seuil de 37 h 30, les heures déjà majorées créditent au plus l’horaire prévu à leur date. Le compteur ajoute ensuite toutes les heures à 200 % au dépassement restant à répartir entre 125 % et 150 %. Exemple : 8 h 01 travaillées un mercredi férié prévu à 7 h 30 et 8 h 30 travaillées le vendredi, avec 7 h 30 sur chacun des trois autres jours ouvrés, donnent 9 h 01 au total (8 h 01 à 200 % et 1 h à répartir).
 - Le seuil légal ou conventionnel exact entre les taux n’est pas encore établi : ne pas le présumer. Il devra être vérifié et les paramètres devront rester modifiables.
@@ -60,6 +61,7 @@ Application web officieuse de suivi individuel des heures pointées, pour vérif
 - Page de saisie hebdomadaire validée : planning cliquable, modification par jour, numéro de semaine, compteurs avec contraste corrigé, et calendrier mensuel.
 - Page de comparaison d’une période validée; la phrase sous « Comparer une période » a été retirée.
 - Dans les réglages, les options oui/non sont présentées comme des bascules.
+- Dans les vues semaine et mois, chaque motif d’absence conserve son libellé et utilise une couleur distincte.
 - Les maquettes approuvées restent la référence de réalisation; les règles métier ci-dessus priment sur l’ancien site de référence.
 
 ## Environnement technique préparé
@@ -78,7 +80,7 @@ Application web officieuse de suivi individuel des heures pointées, pour vérif
 ## Points restant à traiter avant la mise en production
 
 1. Confirmer, à partir du contrat ou d'un document RH, comment les 37 h 30 hebdomadaires et les 2,5 jours de RTT annuels sont organisés. Le seuil personnel de comparaison reste 37 h 30 selon la décision de l'utilisateur; ce réglage ne prétend pas établir le seuil légal.
-2. Pour la v0.3.0, conserver la migration `004_unworked_holiday.sql` dans l’historique. Les anciennes déclarations manuelles de jour férié sont ignorées au profit du calendrier. La comparaison de paie, les réglages individuels et la ventilation des taux 125 % et 150 % relèvent des étapes dédiées.
+2. Pour la v0.4.0, appliquer `005_user_calculation_settings.sql`. Les heures supplémentaires sont réparties entre 125 % et 150 % dès que la durée du premier taux est définie. La comparaison de paie reste une étape dédiée.
 
 ## Vérification documentaire — heures supplémentaires et jours fériés
 

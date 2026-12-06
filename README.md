@@ -1,6 +1,6 @@
-# Suivi heures — v0.3.0
+# Suivi heures — v0.4.0
 
-Application personnelle de saisie et de comparaison des heures. La v0.3.0 ajoute les absences et le calendrier mensuel intégré au planning.
+Application personnelle de saisie et de comparaison des heures. La v0.4.0 ajoute les règles de calcul par profil et les couleurs par motif d’absence.
 
 ## Architecture
 
@@ -35,11 +35,11 @@ La configuration SMTP reprend les paramètres vérifiés pour IONOS : `smtp.iono
 - enregistrement personnel des absences : CP, RTT, arrêt maladie, accident du travail, congé familial, formation et autre absence;
 - absence sur une ou plusieurs dates, en journée complète, demi-journée ou plage horaire, avec commentaire facultatif;
 - une absence complète exclut le pointage travaillé du jour; une absence partielle peut coexister avec les heures réellement travaillées;
-- les CP créditent les heures prévues qui sont couvertes par l’absence (7 h 30 pour un jour complet du lundi au vendredi, 4 h le matin, 3 h 30 l’après-midi). La pause est exclue. Les autres motifs, dont le jour férié non travaillé, sont désactivés par défaut. Les bascules individuelles relèvent de l’étape des réglages;
+- les CP créditent les heures prévues qui sont couvertes par l’absence (7 h 30 pour un jour complet du lundi au vendredi, 4 h le matin, 3 h 30 l’après-midi). La pause est exclue. Les autres motifs, dont le jour férié non travaillé, sont désactivés par défaut. Les bascules individuelles permettent de choisir les motifs crédités;
 - suppression d’une absence depuis l’édition de sa journée.
 - détection des jours fériés nationaux de France métropolitaine. Le préremplissage laisse ces dates sans horaires et la semaine validée affiche les heures travaillées à 200 % les dimanches et jours fériés, comptées une seule fois.
 
-Les parcours d’inscription et de réinitialisation nécessitent un SMTP configuré. Les incidences des absences sur les règles de calcul et la ventilation des majorations restent des étapes ultérieures.
+Les parcours d’inscription et de réinitialisation nécessitent un SMTP configuré. Les taux du dimanche et des fériés et la durée du palier à 125 % se règlent par profil avec une date d’effet.
 
 La saisie hebdomadaire propose sept jours, préremplit du lundi au vendredi avec 08 h 00–12 h 00 et 12 h 45–16 h 15, et laisse le week-end disponible. Les horaires ne sont comptabilisés qu’après validation et enregistrement. Les durées sont recalculées côté serveur, y compris si la fin de journée est après minuit.
 
@@ -76,4 +76,4 @@ La saisie hebdomadaire propose sept jours, préremplit du lundi au vendredi avec
 
 ## Version
 
-`0.3.0` — calendrier mensuel intégré et saisie des absences par profil.
+`0.4.0` — réglages personnels datés et couleurs des absences.
