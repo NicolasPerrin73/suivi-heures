@@ -1,6 +1,6 @@
 {
   "name": "suivi-heures",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "private": true,
   "type": "module",
   "engines": { "node": ">=26.13.1 <27" },
@@ -10,6 +10,7 @@
     "dev:web": "vite",
     "build": "npm run typecheck && vite build",
     "typecheck": "tsc --noEmit",
+    "db:migrate": "node server/scripts/migrate.js",
     "start": "node app.js"
   },
   "dependencies": {

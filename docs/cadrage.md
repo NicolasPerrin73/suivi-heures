@@ -1,7 +1,7 @@
 # Cadrage — Suivi des heures
 
-Version du document : 0.1.0, 6 décembre 2026
-État : l’étape v0.1.0 « socle et accès aux comptes » est implémentée localement sur la branche `v0.1`; la configuration de la base, des secrets et le déploiement restent à faire.
+Version du document : 0.1.1, 6 décembre 2026
+État : l’étape v0.1.1 ajoute le lanceur de migrations MariaDB sur la branche `v0.1`. La compilation et l’application locale de la migration sont réussies; la migration de production et le déploiement restent à faire.
 
 ## Objectif
 
@@ -62,12 +62,12 @@ Application web officieuse de suivi individuel des heures pointées, pour vérif
 ## Environnement technique préparé
 
 - Dépôt GitHub `NicolasPerrin73/suivi-heures`, clone local dans `D:\Documents\Dev\planning\suivi-heures`, branche `main` synchronisée avec `origin/main`.
-- Le dépôt partait du commit initial et de `.gitignore`; le socle v0.1.0 est présent sur la branche `v0.1`, sans commit.
+- Le socle v0.1.0 est commité et poussé sur la branche `v0.1`. La correction v0.1.1 est prête localement sur cette même branche, sans commit.
 - Sous-domaine : `planning.minidev.fr`.
 - Le DNS et l’hébergement Plesk ont été configurés pendant la préparation; certificat Let's Encrypt obtenu pour le sous-domaine.
 - Plesk Git utilise la clé de déploiement en lecture seule; pull et déploiement manuels.
 - Node.js 26.13.1 retenu. Node reste désactivé tant que le point de démarrage et les fichiers de dépendances n’existent pas.
-- Base MariaDB de production `admin_suivi_heures`, associée à `planning.minidev.fr`, et base locale distincte `suivi_heures_local` préparées. La migration `001_auth.sql` est prête mais n’a été exécutée dans aucune des bases.
+- Base MariaDB de production `admin_suivi_heures`, associée à `planning.minidev.fr`, et base locale distincte `suivi_heures_local` préparées. Le parcours d’inscription local a été confirmé par captures; la migration locale est suivie par `schema_migrations`. Les variables de production ont été saisies dans Plesk; la migration de production n’a pas été exécutée.
 - Boîte IONOS `no-reply@planning.minidev.fr` créée et utilisable.
 - Paramètres IONOS consultés : SMTP `smtp.ionos.fr`, port `465`, TLS/SSL activé, authentification requise; nom d’utilisateur : adresse complète de la boîte.
 - Le mot de passe de la boîte reste uniquement chez l’utilisateur. Lors de l’implémentation, il devra être ajouté comme secret de l’application côté hébergement, jamais dans le dépôt, le chat ou un fichier SQL.
@@ -93,4 +93,4 @@ La préférence déjà validée pour l'application reste de ne pas cumuler les m
 
 ## Règle de conduite
 
-Chaque étape de réalisation nécessite une validation explicite distincte de l’utilisateur. La validation de v0.1.0 n’autorise pas les étapes fonctionnelles suivantes.
+Chaque étape de réalisation nécessite une validation explicite distincte de l’utilisateur. La validation de v0.1.1 n’autorise pas les étapes fonctionnelles suivantes.

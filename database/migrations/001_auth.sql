@@ -1,4 +1,4 @@
-CREATE TABLE users (
+CREATE TABLE IF NOT EXISTS users (
   id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
   first_name VARCHAR(80) NOT NULL,
   last_name VARCHAR(80) NOT NULL,
@@ -13,7 +13,7 @@ CREATE TABLE users (
   UNIQUE KEY uq_users_email_normalized (email_normalized)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
-CREATE TABLE auth_tokens (
+CREATE TABLE IF NOT EXISTS auth_tokens (
   token_hash CHAR(64) NOT NULL,
   user_id BIGINT UNSIGNED NOT NULL,
   purpose ENUM('email_verification','password_reset') NOT NULL,
@@ -25,7 +25,7 @@ CREATE TABLE auth_tokens (
   CONSTRAINT fk_auth_tokens_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
-CREATE TABLE auth_sessions (
+CREATE TABLE IF NOT EXISTS auth_sessions (
   token_hash CHAR(64) NOT NULL,
   user_id BIGINT UNSIGNED NOT NULL,
   expires_at DATETIME NOT NULL,
