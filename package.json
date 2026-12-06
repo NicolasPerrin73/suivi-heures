@@ -1,0 +1,36 @@
+{
+  "name": "suivi-heures",
+  "version": "0.1.1",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=26.13.1 <27" },
+  "scripts": {
+    "dev": "concurrently -k -n api,web -c cyan,yellow \"npm:dev:api\" \"npm:dev:web\"",
+    "dev:api": "node --watch server/index.js",
+    "dev:web": "vite",
+    "build": "npm run typecheck && vite build",
+    "typecheck": "tsc --noEmit",
+    "db:migrate": "node server/scripts/migrate.js",
+    "start": "node app.js"
+  },
+  "dependencies": {
+    "dotenv": "18.0.10",
+    "express": "5.3.0",
+    "helmet": "8.3.0",
+    "mariadb": "3.5.5",
+    "nodemailer": "10.5.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "devDependencies": {
+    "@types/express": "5.0.6",
+    "@types/node": "26.6.6",
+    "@types/nodemailer": "8.0.2",
+    "@types/react": "19.3.0",
+    "@types/react-dom": "19.3.0",
+    "@vitejs/plugin-react": "6.3.0",
+    "concurrently": "10.0.7",
+    "typescript": "7.0.2",
+    "vite": "8.3.8"
+  }
+}

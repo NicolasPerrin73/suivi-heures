@@ -1,0 +1,59 @@
+# Suivi heures — v0.1.1
+
+Application personnelle de saisie et de comparaison des heures. Cette première livraison met en place le socle technique et l’accès aux comptes.
+
+## Architecture
+
+- Interface : React, TypeScript et Vite (`client/`).
+- API : Node.js et Express (`server/`).
+- Données : MariaDB, accessible uniquement depuis l’API.
+- En production, Express sert `dist/public`; la racine applicative Plesk contient `app.js`, les dépendances et la configuration serveur. Le document root public recommandé est `dist/public`.
+
+## Préparation locale
+
+1. Copier `.env.example` vers `.env` et renseigner le mot de passe local MariaDB et le secret SMTP directement dans ce fichier. `.env` est ignoré par Git.
+2. Dans le terminal local de VS Code, à la racine du dépôt, exécuter `npm.cmd ci` pour installer les dépendances.
+3. Exécuter `npm.cmd run db:migrate`. Vérifier que la cible affichée est `127.0.0.1:3306/suivi_heures_local` avant de continuer. La migration est suivie et peut être relancée sans recréer les tables.
+4. Exécuter `npm.cmd run dev` dans le même terminal.
+5. Ouvrir `http://127.0.0.1:5173`.
+
+La configuration SMTP reprend les paramètres vérifiés pour IONOS : `smtp.ionos.fr`, port `465`, chiffrement TLS implicite, authentification avec l’adresse complète de la boîte.
+
+## Fonctions de cette version
+
+- inscription avec prénom, nom, adresse e-mail et mot de passe d’au moins 12 caractères;
+- confirmation d’adresse e-mail par lien à usage unique, valable 24 heures;
+- connexion uniquement après confirmation, session serveur en cookie `HttpOnly`, `SameSite=Lax`;
+- demande de réinitialisation et mise à jour par lien à usage unique, valable une heure;
+- fermeture de session et révocation des sessions au changement du mot de passe;
+- limitation simple des tentatives d’inscription, de connexion et de réinitialisation.
+
+Les parcours d’inscription et de réinitialisation nécessitent un SMTP configuré. La page après connexion est provisoire; le planning arrivera dans une étape suivante.
+
+## API
+
+| Méthode | Route | Usage |
+| --- | --- | --- |
+| GET | `/api/health` | Vérifier API et connexion MariaDB |
+| POST | `/api/auth/register` | Créer un compte et envoyer sa confirmation |
+| GET | `/api/auth/verify?token=…` | Confirmer l’adresse e-mail |
+| POST | `/api/auth/login` | Ouvrir une session |
+| GET | `/api/auth/me` | Lire le profil de la session courante |
+| POST | `/api/auth/logout` | Fermer la session courante |
+| POST | `/api/auth/password/forgot` | Demander un lien de réinitialisation |
+| POST | `/api/auth/password/reset` | Remplacer le mot de passe avec un jeton valide |
+
+## Production IONOS/Plesk — commandes via VS Code SSH
+
+- Runtime prévu : Node.js `26.13.1`.
+- Point de démarrage : `app.js`.
+- Construire les ressources front-end avec `npm run build`; les fichiers web seront dans `dist/public`.
+- Les variables de l’application web sont enregistrées dans **Plesk → Node.js → Environnement**, avec la base `admin_suivi_heures`. Les secrets ne sont pas dans Git.
+- Pour les commandes serveur, utiliser le terminal intégré de VS Code connecté au serveur par SSH. Plesk Git étant en mode manuel, effectuer son pull et son déploiement séparément avant les commandes SSH.
+- Dans le terminal distant, confirmer l’hôte SSH et le dossier de l’application avant les commandes. Exécuter `npm ci --include=dev`, puis `npm run build`, puis `npm run db:migrate`, en vérifiant le succès de chaque commande. Le lanceur affiche l’hôte et le nom de la base ciblée. Ne poursuivre que si la cible est `localhost:3306/admin_suivi_heures`.
+- Les variables de Plesk ne sont pas nécessairement présentes dans une session SSH. Avant `db:migrate`, vérifier qu’elles sont disponibles sans afficher leurs valeurs secrètes; si elles ne le sont pas, fournir au terminal les variables DB de production de manière temporaire et protégée, puis effacer le secret de la session.
+- Après migration réussie, redémarrer l’application Node dans Plesk et contrôler la page ainsi que `/api/health`. Cette v0.1.1 n’a pas encore été déployée et la migration n’a pas été exécutée sur la production.
+
+## Version
+
+`0.1.1` — socle de l’application, accès aux comptes et lanceur de migrations MariaDB.

@@ -1,0 +1,96 @@
+# Cadrage — Suivi des heures
+
+Version du document : 0.1.1, 6 décembre 2026
+État : l’étape v0.1.1 ajoute le lanceur de migrations MariaDB sur la branche `v0.1`. La compilation et l’application locale de la migration sont réussies; la migration de production et le déploiement restent à faire.
+
+## Objectif
+
+Application web officieuse de suivi individuel des heures pointées, pour vérifier les heures supplémentaires rémunérées sur les bulletins de paie. L’application n’effectue aucune validation hiérarchique et ne remplace pas le bulletin de paie.
+
+## Périmètre fonctionnel
+
+### Comptes et profils
+
+- Plusieurs salariés disposent chacun de leur propre compte et de leur propre profil.
+- Un utilisateur consulte et modifie uniquement ses données personnelles de pointage.
+- Inscription ouverte avec prénom, nom, adresse e-mail et mot de passe.
+- Vérification de l’adresse e-mail à l’inscription.
+- Réinitialisation du mot de passe par lien envoyé par e-mail.
+- Chaque utilisateur peut modifier son prénom et son nom dans son profil.
+- Adresse d’envoi prévue : `no-reply@planning.minidev.fr`.
+- Aucun rôle de responsable ni validation des pointages.
+
+### Pointages et calendrier
+
+- Contrat hebdomadaire prévu : 37 h 30.
+- Semaine usuelle de cinq jours, avec possibilité de travailler le week-end.
+- Saisie d’une semaine complète et modification d’un jour en cliquant dessus dans le planning.
+- Quatre heures à saisir par journée : début et fin du travail, début et fin de l’unique pause.
+- Une plage de travail par jour; un passage après minuit reste possible même s’il est rare.
+- Préremplissage proposé : 08 h 00–12 h 00 et 12 h 45–16 h 15.
+- Les valeurs préremplies sont seulement une aide : elles ne sont pas comptées avant validation de la semaine.
+- Le compteur ne progresse qu’après validation de la saisie de la semaine.
+- Affichage du numéro de semaine et calendrier avec vue mensuelle.
+
+### Heures supplémentaires, absences et jours fériés
+
+- Calcul hebdomadaire à partir des 37 h 30 prévues au contrat.
+- CP et RTT sont des absences, pas des heures travaillées; leurs règles de prise en compte dans les calculs doivent rester paramétrables.
+- Saisie des absences déjà validée : types convenus précédemment, une ou plusieurs journées, demi-journée ou plage horaire, commentaire facultatif. Ne pas rouvrir cette décision.
+- Les règles de seuil hebdomadaire et les règles liées aux absences devront pouvoir être ajustées individuellement.
+- Les taux de majoration par défaut comprennent 125 % et 150 % pour les heures supplémentaires, et 200 % pour les heures travaillées le dimanche ou un jour férié.
+- Les taux du dimanche et des jours fériés sont modifiables individuellement.
+- Les majorations ne se cumulent pas; une seule règle s’applique à une même heure.
+- Le seuil légal ou conventionnel exact entre les taux n’est pas encore établi : ne pas le présumer. Il devra être vérifié et les paramètres devront rester modifiables.
+- Aucun décompte annualisé n’est connu à ce stade. Le contrat comporte 2,5 jours de RTT par an.
+
+### Comparaison avec la paie
+
+- Pas de saisie des montants ou des heures inscrits sur le bulletin.
+- L’utilisateur choisit librement une période de pointage à comparer à une paie mensuelle.
+- La période de pointage peut traverser des semaines et ne correspond pas nécessairement au mois du bulletin.
+- L’écran présente les heures de l’application ventilées par taux pour faciliter la comparaison manuelle avec le bulletin.
+
+## Périmètre visuel validé
+
+- Interface moderne et facile à utiliser, avec une saisie et une visualisation du planning proches du parcours de référence fourni par l’utilisateur, sans reprendre ses anciens choix fonctionnels obsolètes.
+- Page de saisie hebdomadaire validée : planning cliquable, modification par jour, numéro de semaine, compteurs avec contraste corrigé, et calendrier mensuel.
+- Page de comparaison d’une période validée; la phrase sous « Comparer une période » a été retirée.
+- Dans les réglages, les options oui/non sont présentées comme des bascules.
+- Les maquettes approuvées restent la référence de réalisation; les règles métier ci-dessus priment sur l’ancien site de référence.
+
+## Environnement technique préparé
+
+- Dépôt GitHub `NicolasPerrin73/suivi-heures`, clone local dans `D:\Documents\Dev\planning\suivi-heures`, branche `main` synchronisée avec `origin/main`.
+- Le socle v0.1.0 est commité et poussé sur la branche `v0.1`. La correction v0.1.1 est prête localement sur cette même branche, sans commit.
+- Sous-domaine : `planning.minidev.fr`.
+- Le DNS et l’hébergement Plesk ont été configurés pendant la préparation; certificat Let's Encrypt obtenu pour le sous-domaine.
+- Plesk Git utilise la clé de déploiement en lecture seule; pull et déploiement manuels.
+- Node.js 26.13.1 retenu. Node reste désactivé tant que le point de démarrage et les fichiers de dépendances n’existent pas.
+- Base MariaDB de production `admin_suivi_heures`, associée à `planning.minidev.fr`, et base locale distincte `suivi_heures_local` préparées. Le parcours d’inscription local a été confirmé par captures; la migration locale est suivie par `schema_migrations`. Les variables de production ont été saisies dans Plesk; la migration de production n’a pas été exécutée.
+- Boîte IONOS `no-reply@planning.minidev.fr` créée et utilisable.
+- Paramètres IONOS consultés : SMTP `smtp.ionos.fr`, port `465`, TLS/SSL activé, authentification requise; nom d’utilisateur : adresse complète de la boîte.
+- Le mot de passe de la boîte reste uniquement chez l’utilisateur. Lors de l’implémentation, il devra être ajouté comme secret de l’application côté hébergement, jamais dans le dépôt, le chat ou un fichier SQL.
+
+## Points restant à traiter avant la mise en production
+
+1. Confirmer, à partir du contrat ou d'un document RH, comment les 37 h 30 hebdomadaires et les 2,5 jours de RTT annuels sont organisés. Le seuil personnel de comparaison reste 37 h 30 selon la décision de l'utilisateur; ce réglage ne prétend pas établir le seuil légal.
+2. À l’implémentation, configurer les paramètres SMTP ci-dessus dans l’environnement secret de Plesk et vérifier l’envoi sans exposer le mot de passe.
+3. Confirmer l’architecture d’exécution et la configuration Plesk au moment où les fichiers applicatifs seront prêts.
+4. Les fonctions de pointage, d’absences, de calcul des majorations, de comparaison de paie et les réglages restent à planifier et à valider séparément avant leur implémentation.
+
+## Vérification documentaire — heures supplémentaires et jours fériés
+
+Recherche effectuée le 6 décembre 2026 dans le Code du travail et la convention collective officielle. Ces textes donnent un repère de vérification, mais ne permettent pas d'identifier à eux seuls l'accord d'entreprise ni l'organisation prévue au contrat individuel.
+
+- À défaut d'accord applicable fixant un autre taux, le Code du travail prévoit 25 % pour les huit premières heures supplémentaires et 50 % pour les suivantes. La règle se rattache à la durée légale hebdomadaire, normalement 35 h, et non automatiquement à l'horaire contractuel de 37 h 30. L'application doit donc distinguer le seuil personnel de comparaison retenu ici (37 h 30) du seuil légal ou conventionnel qui ne peut être confirmé sans les documents de l'emploi. Sources : [Code du travail, article L. 3121-36](https://www.legifrance.gouv.fr/codes/article_lc/LEGIARTI000033020341/) et [Service-Public, durée du travail](https://www.service-public.fr/particuliers/vosdroits/F1911).
+- Pour les heures supplémentaires, la CCN des commerces de gros contient des dispositions d'aménagement du temps de travail et reconnaît l'existence d'accords d'entreprise antérieurs; l'article 25.7 trouvé dans le texte traite surtout du contingent annuel, pas du contrat individuel de 37 h 30. En l'absence d'un accord applicable fixant un autre taux, le repère vérifié reste donc le taux légal supplétif indiqué à l'article L. 3121-36. Source : [Légifrance, CCN commerces de gros, article 25.7](https://www.legifrance.gouv.fr/conv_coll/article/KALIARTI000043191902).
+- Pour les jours fériés, l'article 45 de cette CCN prévoit, lors d'un travail exceptionnel obligatoire, soit une rémunération complémentaire de 100 % du salaire, soit un jour de congé compensatoire payé. Cela correspond à un paiement total de 200 % dans la première option. Pour les salariés travaillant habituellement les jours fériés, l'article indique une majoration de 10 %. Le réglage à 200 % demandé doit donc rester un choix individuel, pas une règle universelle appliquée sans condition. Source : [Légifrance, CCN commerces de gros, article 45](https://www.legifrance.gouv.fr/conv_coll/article/KALIARTI000005836417).
+- Pour le 1er mai, le Code du travail prévoit, dans les établissements qui ne peuvent interrompre leur activité, une indemnité égale au salaire correspondant au travail effectué, en plus de celui-ci. Source : [Code du travail, article L. 3133-6](https://www.legifrance.gouv.fr/codes/article_lc/LEGIARTI000033020878/).
+- L'article 46 de la CCN IDCC 573 prévoit aussi des règles propres au travail du dimanche (notamment 10 % pour le travail habituel et une majoration plus repos pour certains dimanches exceptionnels). Pour le besoin de comparaison défini par l'utilisateur, le taux par défaut du dimanche est néanmoins fixé à 200 %, modifiable indépendamment dans l'application. Source : [Légifrance, CCN commerces de gros, article 46](https://www.legifrance.gouv.fr/conv_coll/id/KALITEXT000005673619).
+
+La préférence déjà validée pour l'application reste de ne pas cumuler les majorations sur une même heure. Le résultat doit être présenté comme un relevé de comparaison officieux, sans prétendre certifier la paie ou remplacer l'accord applicable.
+
+## Règle de conduite
+
+Chaque étape de réalisation nécessite une validation explicite distincte de l’utilisateur. La validation de v0.1.1 n’autorise pas les étapes fonctionnelles suivantes.
