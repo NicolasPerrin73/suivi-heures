@@ -97,7 +97,6 @@ export function AccountAccess() {
         setUser(result.user);
         setVerificationToken('');
         setView('signed-in');
-        setMessage('Adresse confirmée. Bienvenue dans ton espace personnel.');
       } else if (view === 'recovery') {
         const result = await request<{ message: string }>('/api/auth/password/forgot', { email: fields.email });
         setMessage(result.message);
