@@ -554,7 +554,7 @@ export function WeeklyPlanner({ user, onSignOut }: { user: User; onSignOut: () =
         {message && <p className="week-notice" role="status">{message}</p>}
       </div>
 
-      <footer className="weekly-page-foot">Version 0.5.0 · Relevé d’heures</footer>
+      <footer className="weekly-page-foot">Version 1.0.0 · Relevé d’heures</footer>
 
       {selectedDay && dayDraft && (
         <div className="week-modal-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) closeEditor(); }}>

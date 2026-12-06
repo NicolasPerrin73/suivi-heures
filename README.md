@@ -1,6 +1,6 @@
-# Suivi heures — v0.5.0
+# Suivi heures — v1.0.0
 
-Application personnelle de saisie et de suivi des heures. La v0.5.0 ajoute le relevé des heures majorées par période, les compteurs par semaine et l’historique des relevés.
+Application personnelle de saisie et de suivi des heures. La v1.0.0 réunit le pointage hebdomadaire, le calendrier des absences, les réglages personnels et le relevé des heures majorées par période.
 
 ## Architecture
 
@@ -78,4 +78,4 @@ La saisie hebdomadaire propose sept jours, préremplit du lundi au vendredi avec
 
 ## Version
 
-`0.5.0` — relevé par période, compteurs hebdomadaires et historique.
+`1.0.0` — première version utilisable du suivi des heures, des absences et des relevés.

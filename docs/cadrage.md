@@ -1,7 +1,7 @@
 # Cadrage — Suivi des heures
 
-Version du document : 0.5.0, 6 décembre 2026
-État : la v0.5.0 ajoute en local le relevé de comparaison par période. La mise en production suit la procédure par étapes.
+Version du document : 1.0.0, 6 décembre 2026
+État : la v1.0.0 réunit le pointage, les absences, les réglages personnels et le relevé d’heures par période. La mise en production suit la procédure par étapes.
 
 ## Objectif
 
