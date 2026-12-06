@@ -1,6 +1,6 @@
 import { FormEvent, useEffect, useState } from 'react';
 
-type View = 'login' | 'register' | 'recovery' | 'reset' | 'signed-in';
+type View = 'login' | 'register' | 'recovery' | 'reset' | 'signed-in' | 'check-email' | 'verify' | 'verification-help';
 type User = { id: number; firstName: string; lastName: string; email: string };
 type Fields = Record<string, string>;
 
@@ -20,25 +20,41 @@ export function AccountAccess() {
   const [view, setView] = useState<View>('login');
   const [fields, setFields] = useState<Fields>({});
   const [user, setUser] = useState<User | null>(null);
+  const [verificationToken, setVerificationToken] = useState('');
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
     const params = new URLSearchParams(location.search);
-    if (params.get('verified') === '1') setMessage('Adresse e-mail confirmée. Tu peux te connecter.');
-    if (params.get('authError') === 'verification-invalid') setError('Ce lien de confirmation est invalide ou a expiré.');
+    const hash = new URLSearchParams(location.hash.slice(1));
+    const verifyToken = hash.get('verify');
+    if (verifyToken && verifyToken !== 'invalid') {
+      setVerificationToken(verifyToken);
+      setView('verify');
+      history.replaceState(null, '', `${location.pathname}${location.search}`);
+    } else if (verifyToken === 'invalid') {
+      setView('verification-help');
+      setError('Le lien ne contient pas de jeton de confirmation valide. Tu peux demander un nouvel e-mail.');
+      history.replaceState(null, '', `${location.pathname}${location.search}`);
+    } else if (params.get('authError') === 'verification-invalid') {
+      setView('verification-help');
+      setError('Ce lien a déjà été utilisé ou a expiré. Demande un nouvel e-mail pour continuer.');
+      history.replaceState(null, '', location.pathname);
+    }
     if (params.has('resetToken')) {
       setFields((current) => ({ ...current, token: params.get('resetToken') || '' }));
       setView('reset');
       history.replaceState(null, '', location.pathname);
     }
-    void request<{ user: User }>('/api/auth/me')
-      .then(({ user: current }) => {
-        setUser(current);
-        setView('signed-in');
-      })
-      .catch(() => undefined);
+    if (!hash.has('verify') && params.get('authError') !== 'verification-invalid') {
+      void request<{ user: User }>('/api/auth/me')
+        .then(({ user: current }) => {
+          setUser(current);
+          setView('signed-in');
+        })
+        .catch(() => undefined);
+    }
   }, []);
 
   function changeView(next: View) {
@@ -65,13 +81,22 @@ export function AccountAccess() {
         setUser(result.user);
         setView('signed-in');
       } else if (view === 'register') {
-        const result = await request<{ message: string }>('/api/auth/register', {
+        await request<{ message: string }>('/api/auth/register', {
           firstName: fields.firstName,
           lastName: fields.lastName,
           email: fields.email,
           password: fields.password,
         });
+        setView('check-email');
+        setMessage('Compte créé. Consulte ta boîte mail et confirme ton adresse pour ouvrir ton espace. Pense aussi à vérifier les courriers indésirables.');
+      } else if (view === 'check-email' || view === 'verification-help') {
+        const result = await request<{ message: string }>('/api/auth/verification/resend', { email: fields.email });
         setMessage(result.message);
+      } else if (view === 'verify') {
+        const result = await request<{ user: User }>('/api/auth/verify', { token: verificationToken });
+        setUser(result.user);
+        setVerificationToken('');
+        setView('signed-in');
       } else if (view === 'recovery') {
         const result = await request<{ message: string }>('/api/auth/password/forgot', { email: fields.email });
         setMessage(result.message);
@@ -84,10 +109,21 @@ export function AccountAccess() {
         setFields((current) => ({ ...current, password: '' }));
       }
     } catch (reason) {
+      if (view === 'verify') {
+        setView('verification-help');
+        setVerificationToken('');
+      }
       setError(reason instanceof Error ? reason.message : 'Une erreur est survenue. Réessaie.');
     } finally {
       setBusy(false);
     }
+  }
+
+  function showLogin() {
+    setView('login');
+    setVerificationToken('');
+    setMessage('');
+    setError('');
   }
 
   async function signOut() {
@@ -182,6 +218,36 @@ export function AccountAccess() {
                 <p className="note">Un e-mail de vérification sera envoyé avant l’accès au compte.</p>
                 <p className="switch-row">Tu as déjà un compte ? <button className="text-button" type="button" onClick={() => changeView('login')}>Se connecter</button></p>
               </>
+            ) : view === 'check-email' ? (
+              <div className="flow-screen">
+                <h2>Vérifie ta boîte mail</h2>
+                <p className="subheading">Nous avons envoyé un lien de confirmation à cette adresse :</p>
+                <div className="profile-summary"><span>Adresse e-mail</span><strong>{fields.email}</strong></div>
+                <p className="phase-note">Ouvre le message puis clique sur « Confirmer mon adresse ». Le lien est valable 24 heures. Vérifie aussi tes courriers indésirables.</p>
+                <form onSubmit={submit} className="form-grid">
+                  <button className="primary" disabled={busy}>{busy ? 'Envoi…' : 'Renvoyer l’e-mail de confirmation'}</button>
+                </form>
+                <p className="switch-row"><button className="text-button" type="button" onClick={showLogin}>← Retour à la connexion</button></p>
+              </div>
+            ) : view === 'verify' ? (
+              <div className="flow-screen">
+                <h2>Confirmer ton adresse</h2>
+                <p className="subheading">Clique ci-dessous pour confirmer ton adresse e-mail et ouvrir directement ta session.</p>
+                <form onSubmit={submit} className="form-grid">
+                  <button className="primary" disabled={busy}>{busy ? 'Confirmation…' : 'Confirmer mon adresse'}</button>
+                </form>
+                <p className="switch-row"><button className="text-button" type="button" onClick={showLogin}>← Retour à la connexion</button></p>
+              </div>
+            ) : view === 'verification-help' ? (
+              <div className="flow-screen">
+                <h2>Obtenir un nouveau lien</h2>
+                <p className="subheading">Le lien ne fonctionne plus ? Saisis l’adresse utilisée lors de l’inscription.</p>
+                <form onSubmit={submit} className="form-grid">
+                  {input('Adresse e-mail', 'email', 'email', 'email')}
+                  <button className="primary" disabled={busy}>{busy ? 'Envoi…' : 'Renvoyer l’e-mail de confirmation'}</button>
+                </form>
+                <p className="switch-row"><button className="text-button" type="button" onClick={showLogin}>← Retour à la connexion</button></p>
+              </div>
             ) : view === 'recovery' ? (
               <>
                 <h2>Réinitialiser le mot de passe</h2>
@@ -208,7 +274,7 @@ export function AccountAccess() {
           </div>
         </section>
       </div>
-      <footer className="page-foot">Version 0.1.1 · Accès aux comptes</footer>
+      <footer className="page-foot">Version 0.1.3 · Accès aux comptes</footer>
     </main>
   );
 }

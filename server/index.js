@@ -156,7 +156,7 @@ async function authenticatedUser(req, res, next) {
 app.get('/api/health', async (_req, res, next) => {
   try {
     await pool.query('SELECT 1');
-    res.json({ status: 'ok', version: '0.1.1' });
+    res.json({ status: 'ok', version: '0.1.3' });
   } catch (error) { next(error); }
 });
 
@@ -187,7 +187,7 @@ app.post('/api/auth/register', limitRequests('register', 5, 60 * 60 * 1000), asy
       await sendMail({
         to: email,
         subject: 'Confirme ton adresse e-mail · Suivi heures',
-        text: `Bonjour ${firstName},\n\nConfirme ton adresse e-mail avec ce lien (valable 24 heures) :\n${link}\n\nSi tu n’as pas créé de compte, ignore ce message.`,
+        text: `Bonjour ${firstName},\n\nOuvre ce lien valable 24 heures, puis clique sur « Confirmer mon adresse » dans l’application :\n${link}\n\nSi tu n’as pas créé de compte, ignore ce message.`,
       });
       await connection.commit();
       res.status(201).json({ message: 'Compte créé. Consulte ta boîte mail pour confirmer ton adresse avant de te connecter.' });
@@ -202,20 +202,76 @@ app.post('/api/auth/register', limitRequests('register', 5, 60 * 60 * 1000), asy
   } catch (error) { next(error); }
 });
 
-app.get('/api/auth/verify', async (req, res, next) => {
+app.get('/api/auth/verify', async (req, res) => {
   const value = typeof req.query.token === 'string' ? req.query.token : '';
-  if (!value) return res.redirect('/?authError=verification-invalid');
+  if (!value) return res.redirect('/#verify=invalid');
+  // Keep the token in the URL fragment: mail scanners can follow this GET, but
+  // only an explicit confirmation in the app can consume the token.
+  return res.redirect(`/#verify=${encodeURIComponent(value)}`);
+});
+
+app.post('/api/auth/verify', limitRequests('verify', 10, 60 * 60 * 1000), async (req, res, next) => {
+  const value = typeof req.body?.token === 'string' ? req.body.token : '';
+  if (!value) return res.status(400).json({ error: 'Le lien de confirmation est invalide ou a expiré.' });
+  let connection;
   try {
-    const result = await pool.query(
-      `UPDATE users u JOIN auth_tokens t ON t.user_id = u.id
-       SET u.email_verified_at = COALESCE(u.email_verified_at, UTC_TIMESTAMP())
-       WHERE t.token_hash = ? AND t.purpose = 'email_verification' AND t.expires_at > UTC_TIMESTAMP()`,
+    connection = await pool.getConnection();
+    await connection.beginTransaction();
+    const rows = await connection.query(
+      `SELECT t.user_id AS id, u.first_name, u.last_name, u.email
+       FROM auth_tokens t JOIN users u ON u.id = t.user_id
+       WHERE t.token_hash = ? AND t.purpose = 'email_verification' AND t.expires_at > UTC_TIMESTAMP()
+       FOR UPDATE`,
       [tokenHash(value)],
     );
-    if (!result.affectedRows) return res.redirect('/?authError=verification-invalid');
-    await pool.query('DELETE FROM auth_tokens WHERE token_hash = ?', [tokenHash(value)]);
-    return res.redirect('/?verified=1');
-  } catch (error) { next(error); }
+    if (!rows.length) {
+      await connection.rollback();
+      return res.status(400).json({ error: 'Ce lien a déjà été utilisé ou a expiré. Tu peux demander un nouvel e-mail de confirmation.' });
+    }
+    const account = rows[0];
+    await connection.query('UPDATE users SET email_verified_at = COALESCE(email_verified_at, UTC_TIMESTAMP()) WHERE id = ?', [account.id]);
+    await connection.query('DELETE FROM auth_tokens WHERE token_hash = ?', [tokenHash(value)]);
+    await createSession(connection, account.id, res);
+    await connection.commit();
+    return res.json({ user: publicUser(account) });
+  } catch (error) {
+    if (connection) await connection.rollback();
+    next(error);
+  } finally { connection.release(); }
+});
+
+app.post('/api/auth/verification/resend', limitRequests('verify-resend', 5, 60 * 60 * 1000), async (req, res, next) => {
+  const email = normalizeEmail(req.body?.email);
+  if (!validEmail(email)) return res.status(400).json({ error: 'Saisis une adresse e-mail valide.' });
+  let connection;
+  try {
+    const rows = await pool.query('SELECT id, first_name FROM users WHERE email_normalized = ? AND email_verified_at IS NULL LIMIT 1', [email]);
+    if (rows.length) {
+      const account = rows[0];
+      const verifyToken = token();
+      connection = await pool.getConnection();
+      await connection.beginTransaction();
+      await connection.query("DELETE FROM auth_tokens WHERE user_id = ? AND purpose = 'email_verification'", [account.id]);
+      await connection.query(
+        'INSERT INTO auth_tokens (token_hash, user_id, purpose, expires_at) VALUES (?, ?, \'email_verification\', DATE_ADD(UTC_TIMESTAMP(), INTERVAL 24 HOUR))',
+        [tokenHash(verifyToken), account.id],
+      );
+      const link = `${publicBaseUrl()}/api/auth/verify?token=${encodeURIComponent(verifyToken)}`;
+      await sendMail({
+        to: email,
+        subject: 'Confirme ton adresse e-mail · Suivi heures',
+        text: `Bonjour ${account.first_name},\n\nOuvre ce lien valable 24 heures, puis clique sur « Confirmer mon adresse » dans l’application :\n${link}\n\nSi tu n’as pas créé de compte, ignore ce message.`,
+      });
+      await connection.commit();
+    }
+    return res.json({ message: 'Si un compte non confirmé correspond à cette adresse, un nouvel e-mail vient d’être envoyé.' });
+  } catch (error) {
+    if (connection) await connection.rollback();
+    if (error?.message === 'SMTP_NOT_CONFIGURED' || error?.message === 'PUBLIC_BASE_URL_NOT_CONFIGURED') {
+      return res.status(503).json({ error: 'L’envoi des e-mails est momentanément indisponible. Réessaie plus tard.' });
+    }
+    next(error);
+  } finally { connection?.release(); }
 });
 
 app.post('/api/auth/login', limitRequests('login', 10, 15 * 60 * 1000), async (req, res, next) => {

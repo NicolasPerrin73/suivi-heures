@@ -60,6 +60,9 @@ button:disabled { cursor: wait; opacity: .7; }
 .switch-row { display: flex; align-items: center; gap: 6px; margin: 17px 0 0; color: var(--soft); font-size: 13px; }
 .message { margin: 13px 0 0; color: var(--accent-dark); font-size: 13px; line-height: 1.5; }
 .message-error { color: #a52e38; }
+.flow-screen > .subheading { margin-top: 12px; }
+.flow-screen > .profile-summary { margin: 18px 0 16px; overflow-wrap: anywhere; }
+.flow-screen .primary { width: 100%; }
 .signed-in > p { color: var(--soft); line-height: 1.55; }
 .profile-summary { display: grid; gap: 5px; margin: 24px 0 16px; padding: 16px; border: 1px solid var(--line); border-radius: 12px; background: #f8fafb; }
 .profile-summary span { color: var(--soft); font-size: 13px; }
